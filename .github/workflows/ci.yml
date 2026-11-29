@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node-version: [20, 22]
 
     runs-on: ${{ matrix.os }}
@@ -28,7 +28,8 @@ jobs:
       - name: Run MCP server & analytics unit tests
         run: node --test mcp-server/test/runner.test.mjs
 
-      - name: Smoke-test self-contained install & uninstall in isolated HOME
+      - name: Smoke-test self-contained install & uninstall (macOS / Linux)
+        if: runner.os != 'Windows'
         run: |
           chmod +x ./install.sh ./uninstall.sh
           FAKE_HOME="$(mktemp -d)"
@@ -48,3 +49,29 @@ jobs:
           test ! -f "${FAKE_BIN}/duo-watch"
           test ! -f "${FAKE_BIN}/duo-analyze"
           rm -rf "${FAKE_HOME}"
+
+      - name: Smoke-test self-contained install & uninstall (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fakeHome = Join-Path ([System.IO.Path]::GetTempPath()) ("duo-ci-" + [guid]::NewGuid().ToString("N"))
+          $fakeBin = Join-Path $fakeHome "bin"
+          New-Item -ItemType Directory -Force -Path $fakeBin | Out-Null
+          $env:DUO_HOME = $fakeHome
+          $env:USERPROFILE = $fakeHome
+          $nodeExe = (Get-Command node.exe).Source
+          .\install.ps1 -SkipTests -NoPathUpdate -CodexBin $nodeExe -BinDir $fakeBin
+          $pluginDir = Join-Path $fakeHome ".gemini\config\plugins\gemini-gpt-duo"
+          foreach ($rel in @("plugin.json", "mcp_config.json", "hooks.json", "rules\AGENTS.md", "assets\logo.svg", "server\server.mjs")) {
+            $full = Join-Path $pluginDir $rel
+            if (-not (Test-Path -LiteralPath $full)) { throw "Missing installed file: $full" }
+          }
+          & (Join-Path $fakeBin "duo-watch.cmd") --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "duo-watch.cmd --help failed" }
+          & (Join-Path $fakeBin "duo-analyze.cmd") --days 30 | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "duo-analyze.cmd --days 30 failed" }
+          .\uninstall.ps1 -PurgeData -BinDir $fakeBin
+          if (Test-Path -LiteralPath $pluginDir) { throw "Plugin directory was not removed" }
+          if (Test-Path -LiteralPath (Join-Path $fakeBin "duo-watch.cmd")) { throw "duo-watch.cmd was not removed" }
+          if (Test-Path -LiteralPath (Join-Path $fakeBin "duo-analyze.cmd")) { throw "duo-analyze.cmd was not removed" }
+          Remove-Item -LiteralPath $fakeHome -Recurse -Force

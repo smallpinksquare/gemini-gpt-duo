@@ -10,10 +10,16 @@ try {
   // Ignore empty stdin
 }
 
+const IS_WIN = process.platform === "win32";
+
 function isExecutable(p) {
   if (!p) return false;
   try {
-    fs.accessSync(p, fs.constants.X_OK);
+    const st = fs.statSync(p);
+    if (!st.isFile()) return false;
+    if (!IS_WIN) {
+      fs.accessSync(p, fs.constants.X_OK);
+    }
     return true;
   } catch {
     return false;
@@ -23,32 +29,56 @@ function isExecutable(p) {
 function findCodex() {
   if (isExecutable(process.env.CODEX_BIN)) return process.env.CODEX_BIN;
 
-  const pathDirs = (process.env.PATH || "").split(path.delimiter).filter(Boolean);
+  const pathKey =
+    Object.keys(process.env).find((k) => k.toLowerCase() === "path") || "PATH";
+  const pathDirs = (process.env[pathKey] || "").split(path.delimiter).filter(Boolean);
+  const binNames = IS_WIN
+    ? ["codex.exe", "codex.cmd", "codex.bat", "codex"]
+    : ["codex"];
+
   for (const dir of pathDirs) {
-    const candidate = path.join(dir, "codex");
-    if (isExecutable(candidate)) return candidate;
+    for (const name of binNames) {
+      const candidate = path.join(dir, name);
+      if (isExecutable(candidate)) return candidate;
+    }
   }
 
-  const fallbacks = [
-    "/opt/homebrew/bin/codex",
-    "/usr/local/bin/codex",
-    "/usr/bin/codex",
-    path.join(os.homedir(), ".local", "bin", "codex"),
-    path.join(os.homedir(), ".npm-global", "bin", "codex"),
-    path.join(os.homedir(), ".volta", "bin", "codex"),
-    path.join(os.homedir(), ".bun", "bin", "codex"),
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-  ];
+  const home = os.homedir();
+  const fallbacks = IS_WIN
+    ? [
+        path.join(process.env.APPDATA || path.join(home, "AppData", "Roaming"), "npm", "codex.exe"),
+        path.join(process.env.APPDATA || path.join(home, "AppData", "Roaming"), "npm", "codex.cmd"),
+        path.join(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), "pnpm", "codex.exe"),
+        path.join(process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"), "pnpm", "codex.cmd"),
+        path.join(home, ".volta", "bin", "codex.exe"),
+        path.join(home, ".bun", "bin", "codex.exe"),
+        path.join(home, "scoop", "shims", "codex.exe"),
+        path.join(home, "scoop", "shims", "codex.cmd"),
+        path.join(home, ".local", "bin", "codex.exe"),
+        path.join(home, ".local", "bin", "codex.cmd"),
+      ]
+    : [
+        "/opt/homebrew/bin/codex",
+        "/usr/local/bin/codex",
+        "/usr/bin/codex",
+        path.join(home, ".local", "bin", "codex"),
+        path.join(home, ".npm-global", "bin", "codex"),
+        path.join(home, ".volta", "bin", "codex"),
+        path.join(home, ".bun", "bin", "codex"),
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+      ];
 
-  const nvmDir = path.join(os.homedir(), ".nvm", "versions", "node");
-  if (fs.existsSync(nvmDir)) {
-    try {
-      for (const ver of fs.readdirSync(nvmDir).sort().reverse()) {
-        fallbacks.push(path.join(nvmDir, ver, "bin", "codex"));
+  if (!IS_WIN) {
+    const nvmDir = path.join(home, ".nvm", "versions", "node");
+    if (fs.existsSync(nvmDir)) {
+      try {
+        for (const ver of fs.readdirSync(nvmDir).sort().reverse()) {
+          fallbacks.push(path.join(nvmDir, ver, "bin", "codex"));
+        }
+      } catch {
+        // Ignore
       }
-    } catch {
-      // Ignore
     }
   }
 
@@ -64,7 +94,7 @@ const hasAuth =
 const issues = [];
 if (!foundCodex) {
   issues.push(
-    "未检测到可执行的 `codex` CLI（请安装 OpenAI Codex CLI 或设置 CODEX_BIN 后重新运行 install.sh）。"
+    "未检测到可执行的 `codex` CLI（请安装 OpenAI Codex CLI 或设置 CODEX_BIN 后重新运行 install.sh / install.ps1）。"
   );
 }
 if (!hasAuth) {

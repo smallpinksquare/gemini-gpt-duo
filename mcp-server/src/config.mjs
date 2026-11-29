@@ -24,61 +24,134 @@ export const VALID_FEEDBACK_BLAMES = [
   "none",
 ];
 
-const CANDIDATE_CODEX_PATHS = [
-  "/opt/homebrew/bin/codex",
-  "/usr/local/bin/codex",
-  "/usr/bin/codex",
-  path.join(os.homedir(), ".local", "bin", "codex"),
-  path.join(os.homedir(), ".npm-global", "bin", "codex"),
-  path.join(os.homedir(), ".volta", "bin", "codex"),
-  path.join(os.homedir(), ".bun", "bin", "codex"),
-  path.join(os.homedir(), ".pnpm-global", "bin", "codex"),
-  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-];
+const IS_WIN = process.platform === "win32";
 
 function isExecutable(filePath) {
   if (!filePath) return false;
   try {
-    fs.accessSync(filePath, fs.constants.X_OK);
+    const st = fs.statSync(filePath);
+    if (!st.isFile()) return false;
+    if (!IS_WIN) {
+      fs.accessSync(filePath, fs.constants.X_OK);
+    }
     return true;
   } catch {
     return false;
   }
 }
 
-function findNvmCodexBins() {
-  const nvmDir = path.join(os.homedir(), ".nvm", "versions", "node");
-  if (!fs.existsSync(nvmDir)) return [];
-  try {
-    return fs
-      .readdirSync(nvmDir)
-      .sort()
-      .reverse()
-      .map((ver) => path.join(nvmDir, ver, "bin", "codex"));
-  } catch {
-    return [];
+function getUnixCandidateCodexPaths() {
+  const home = os.homedir();
+  const list = [
+    "/opt/homebrew/bin/codex",
+    "/usr/local/bin/codex",
+    "/usr/bin/codex",
+    path.join(home, ".local", "bin", "codex"),
+    path.join(home, ".npm-global", "bin", "codex"),
+    path.join(home, ".volta", "bin", "codex"),
+    path.join(home, ".bun", "bin", "codex"),
+    path.join(home, ".pnpm-global", "bin", "codex"),
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+  ];
+  const nvmDir = path.join(home, ".nvm", "versions", "node");
+  if (fs.existsSync(nvmDir)) {
+    try {
+      for (const ver of fs.readdirSync(nvmDir).sort().reverse()) {
+        list.push(path.join(nvmDir, ver, "bin", "codex"));
+      }
+    } catch {
+      // Ignore
+    }
   }
+  return list;
+}
+
+function getWindowsCandidateCodexPaths(env = process.env) {
+  const home = os.homedir();
+  const appData = env.APPDATA || path.join(home, "AppData", "Roaming");
+  const localAppData = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+  return [
+    path.join(appData, "npm", "codex.exe"),
+    path.join(appData, "npm", "codex.cmd"),
+    path.join(localAppData, "pnpm", "codex.exe"),
+    path.join(localAppData, "pnpm", "codex.cmd"),
+    path.join(home, ".volta", "bin", "codex.exe"),
+    path.join(home, ".volta", "bin", "codex.cmd"),
+    path.join(home, ".bun", "bin", "codex.exe"),
+    path.join(home, "scoop", "shims", "codex.exe"),
+    path.join(home, "scoop", "shims", "codex.cmd"),
+    path.join(home, ".cargo", "bin", "codex.exe"),
+    path.join(home, ".local", "bin", "codex.exe"),
+    path.join(home, ".local", "bin", "codex.cmd"),
+  ];
 }
 
 export function resolveCodexBin(env = process.env) {
   if (env.CODEX_BIN && isExecutable(env.CODEX_BIN)) {
     return env.CODEX_BIN;
   }
-  // Prefer user's active PATH first (cross-platform: macOS / Linux / WSL)
-  const pathDirs = (env.PATH || "").split(path.delimiter).filter(Boolean);
+
+  // Prefer user's active PATH first (cross-platform: macOS / Linux / Windows)
+  const pathKey =
+    Object.keys(env).find((k) => k.toLowerCase() === "path") || "PATH";
+  const pathDirs = (env[pathKey] || "").split(path.delimiter).filter(Boolean);
+  const binNames = IS_WIN
+    ? ["codex.exe", "codex.cmd", "codex.bat", "codex"]
+    : ["codex"];
+
   for (const dir of pathDirs) {
-    const candidate = path.join(dir, "codex");
-    if (isExecutable(candidate)) {
-      return candidate;
+    for (const name of binNames) {
+      const candidate = path.join(dir, name);
+      if (isExecutable(candidate)) {
+        return candidate;
+      }
     }
   }
-  for (const candidate of [...CANDIDATE_CODEX_PATHS, ...findNvmCodexBins()]) {
+
+  const fallbacks = IS_WIN
+    ? getWindowsCandidateCodexPaths(env)
+    : getUnixCandidateCodexPaths();
+  for (const candidate of fallbacks) {
     if (isExecutable(candidate)) {
       return candidate;
     }
   }
   return env.CODEX_BIN || "codex";
+}
+
+/**
+ * Quote a single argument safely for Windows cmd.exe when spawning .cmd/.bat shims.
+ */
+export function quoteWinCmdArg(arg) {
+  const str = String(arg);
+  if (/^[a-zA-Z0-9_./:=+-]+$/.test(str)) {
+    return str;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Build cross-platform spawn command & args for executing codex CLI.
+ * On Windows, .cmd/.bat wrappers (e.g. npm global shims) cannot be spawned directly
+ * without cmd.exe on Node 20+; we invoke cmd.exe /d /s /c cleanly with quoted args
+ * (and always feed user prompts via stdin so prompt text never touches cmd parsing).
+ */
+export function prepareCodexSpawn(codexBin, args, platform = process.platform) {
+  if (platform === "win32" && /\.(cmd|bat)$/i.test(codexBin)) {
+    const comspec = process.env.ComSpec || "cmd.exe";
+    const cmdLine = [quoteWinCmdArg(codexBin), ...args.map(quoteWinCmdArg)].join(" ");
+    return {
+      command: comspec,
+      args: ["/d", "/s", "/c", `"${cmdLine}"`],
+      extraOptions: { windowsVerbatimArguments: true, windowsHide: true },
+    };
+  }
+  return {
+    command: codexBin,
+    args,
+    extraOptions: platform === "win32" ? { windowsHide: true } : {},
+  };
 }
 
 function parsePositiveInt(raw, fallback, min, max) {

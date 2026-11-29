@@ -12,7 +12,7 @@ import {
   writeRawArchiveMarkdown,
 } from "./archive.mjs";
 import { buildRoundMetricRecord } from "./analytics.mjs";
-import { buildExecArgs, buildResumeArgs } from "./config.mjs";
+import { buildExecArgs, buildResumeArgs, prepareCodexSpawn } from "./config.mjs";
 import {
   acquireRepoLock,
   captureGitAudit,
@@ -652,15 +652,20 @@ export class CodexRunner {
         });
 
     const spawnCwd = cwd && fs.existsSync(cwd) ? cwd : process.cwd();
-    const childEnv = {
-      ...process.env,
-      PYENV_REHASH_SKIP: "1",
-      TMPDIR: "/tmp",
-    };
-    const child = this.spawnFn(this.config.codexBin, built.args, {
+    const childEnv =
+      process.platform === "win32"
+        ? { ...process.env }
+        : {
+            ...process.env,
+            PYENV_REHASH_SKIP: "1",
+            TMPDIR: "/tmp",
+          };
+    const prepared = prepareCodexSpawn(this.config.codexBin, built.args);
+    const child = this.spawnFn(prepared.command, prepared.args, {
       cwd: spawnCwd,
       env: childEnv,
       stdio: ["pipe", "pipe", "pipe"],
+      ...prepared.extraOptions,
     });
 
     const job = {
@@ -777,6 +782,17 @@ export class CodexRunner {
 
   _terminateChild(job) {
     if (!job?.child || job.finalized) return;
+    if (process.platform === "win32" && job.child.pid) {
+      // On Windows, tree-kill so .cmd wrapper children (codex.exe) never leak as orphans
+      try {
+        spawn("taskkill", ["/PID", String(job.child.pid), "/T", "/F"], {
+          stdio: "ignore",
+          windowsHide: true,
+        });
+      } catch {
+        // Fall through to child.kill()
+      }
+    }
     try {
       job.child.kill("SIGTERM");
     } catch {

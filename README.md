@@ -9,7 +9,7 @@
 [![CI](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml/badge.svg)](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![Platform](https://img.shields.io/badge/Antigravity-Global%20Plugin-4F8CFF)](#)
+[![OS](https://img.shields.io/badge/OS-macOS%20%7C%20Linux%20%7C%20Windows-4F8CFF)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **简体中文** | [English](./README.en.md)
@@ -125,11 +125,13 @@ $ python3 -m unittest discover -s tests
 ## 30 秒快速开始
 
 ### 前置条件
-- **Google Antigravity**（桌面端 / IDE / `agy` CLI）
+- **Google Antigravity**（macOS / Linux / Windows 原生支持）
 - **Node.js >= 20**（零第三方 npm 依赖，无需 `npm install`）
-- 已安装并登录 **OpenAI Codex CLI**（支持独立安装 `codex`，也自动兼容 macOS `ChatGPT.app` 内置的 `codex-cli`）
+- 已安装并登录 **OpenAI Codex CLI**（自动探测 `PATH`、npm/pnpm/volta/nvm/scoop 及 macOS `ChatGPT.app` 内置的 `codex`，原生兼容 Windows `codex.exe` 与 `codex.cmd`）
 
 ### 安装
+
+#### macOS / Linux
 
 ```bash
 git clone https://github.com/smallpinksquare/gemini-gpt-duo.git
@@ -137,28 +139,46 @@ cd gemini-gpt-duo
 ./install.sh
 ```
 
-> **自包含安装**：`./install.sh` 会自动跑完 8 项单元测试、探测本机 `node` 与 `codex` 绝对路径，并将插件与零依赖服务端完整复制到 `~/.gemini/config/plugins/gemini-gpt-duo/`，同时安装全局命令 `duo-watch` 和 `duo-analyze`。安装完成后**即使移动或删掉 git 克隆目录也不影响使用**。
-
-常用安装自定义参数：
+自定义参数示例：
 
 ```bash
-# 指定自己账号偏好的默认模型与推理深度
-DUO_MODEL=gpt-6.2-sol DUO_EFFORT=high ./install.sh
-
-# 指定自定义 codex 可执行路径
-CODEX_BIN=/path/to/codex ./install.sh
-
-# 开发者软链接模式（直接指向仓库内 mcp-server/src/，改代码即时生效）
-./install.sh --dev
+DUO_MODEL=gpt-6.2-sol DUO_EFFORT=high ./install.sh   # 自定义默认模型与推理深度
+CODEX_BIN=/path/to/codex ./install.sh                # 指定 codex 路径
+./install.sh --dev                                   # 开发者模式（直连仓库源码）
 ```
+
+#### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/smallpinksquare/gemini-gpt-duo.git
+cd gemini-gpt-duo
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+自定义参数示例：
+
+```powershell
+.\install.ps1 -Model gpt-6.2-sol -Effort high         # 自定义默认模型与推理深度
+.\install.ps1 -CodexBin "C:\path\to\codex.cmd"        # 指定 codex 路径
+.\install.ps1 -Dev                                    # 开发者模式（直连仓库源码）
+```
+
+> **自包含安装**：安装脚本会自动跑完单元测试、探测 `node` 与 `codex` 绝对路径，并将插件与零依赖服务端完整复制到 `~/.gemini/config/plugins/gemini-gpt-duo/`（Windows 下为 `%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\`），同时注册全局命令 `duo-watch` 与 `duo-analyze`。安装完成后**移动或删掉克隆目录均不影响使用**。
 
 安装完成后，**新开一个 Antigravity 对话**（或在 Antigravity 的 Customizations 页面确认 `Gemini × GPT Duo` 为开启状态）即可自动生效。
 
 ### 卸载
 
 ```bash
-./uninstall.sh                # 移除插件与 CLI 命令，默认保留 ~/.gemini/codex-duo/ 历史归档
-./uninstall.sh --purge-data   # 连同历史归档与指标数据一并彻底清理
+# macOS / Linux
+./uninstall.sh                # 移除插件与 CLI，保留 ~/.gemini/codex-duo/ 历史归档
+./uninstall.sh --purge-data   # 连同历史归档与指标一并清空
+```
+
+```powershell
+# Windows (PowerShell)
+.\uninstall.ps1               # 移除插件与 CLI，保留历史归档
+.\uninstall.ps1 -PurgeData    # 连同历史归档与指标一并清空
 ```
 
 ---
@@ -216,8 +236,10 @@ duo-analyze --json     # 输出完整结构化 JSON
 
 ```text
 gemini-gpt-duo/
-├── install.sh                    # 跨平台一键自包含安装脚本（支持 --dev 模式）
-├── uninstall.sh                  # 一键干净卸载脚本（支持 --purge-data）
+├── install.sh                    # macOS / Linux 自包含安装脚本（支持 --dev）
+├── uninstall.sh                  # macOS / Linux 卸载脚本（支持 --purge-data）
+├── install.ps1                   # Windows PowerShell 自包含安装脚本（支持 -Dev）
+├── uninstall.ps1                 # Windows PowerShell 卸载脚本（支持 -PurgeData）
 ├── mcp-server/
 │   ├── src/
 │   │   ├── server.mjs            # MCP 入口：注册 6 个正交工具 (duo_think/code/wait/intervene/followup/manage)

@@ -9,7 +9,7 @@
 [![CI](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml/badge.svg)](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![Platform](https://img.shields.io/badge/Antigravity-Global%20Plugin-4F8CFF)](#)
+[![OS](https://img.shields.io/badge/OS-macOS%20%7C%20Linux%20%7C%20Windows-4F8CFF)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 [简体中文](./README.md) | **English**
@@ -124,11 +124,13 @@ $ python3 -m unittest discover -s tests
 ## 30-Second Quick Start
 
 ### Prerequisites
-- **Google Antigravity** (Desktop App / IDE / `agy` CLI)
+- **Google Antigravity** (macOS / Linux / Windows)
 - **Node.js >= 20** (zero third-party npm packages required)
-- **OpenAI Codex CLI** installed and logged in (auto-detects `codex` on `PATH`, `nvm`, Homebrew, `~/.local/bin`, and macOS `ChatGPT.app`)
+- **OpenAI Codex CLI** installed and logged in (auto-detects `codex` on `PATH`, npm/pnpm/volta/nvm/scoop, macOS `ChatGPT.app`, and Windows `codex.exe` / `codex.cmd`)
 
 ### Install
+
+#### macOS / Linux
 
 ```bash
 git clone https://github.com/smallpinksquare/gemini-gpt-duo.git
@@ -136,28 +138,46 @@ cd gemini-gpt-duo
 ./install.sh
 ```
 
-> **Self-contained install**: `./install.sh` runs all 8 unit tests, resolves absolute paths for `node` and `codex`, copies the zero-dependency MCP server into `~/.gemini/config/plugins/gemini-gpt-duo/server/`, and installs `duo-watch` and `duo-analyze`. You can safely move or delete the cloned repo afterward.
-
-Custom installation options:
+Custom options:
 
 ```bash
-# Override default model & reasoning effort
-DUO_MODEL=gpt-6.2-sol DUO_EFFORT=high ./install.sh
-
-# Specify an explicit codex binary path
-CODEX_BIN=/path/to/codex ./install.sh
-
-# Developer linked mode (points directly at this repo's mcp-server/src/)
-./install.sh --dev
+DUO_MODEL=gpt-6.2-sol DUO_EFFORT=high ./install.sh   # Override default model & effort
+CODEX_BIN=/path/to/codex ./install.sh                # Explicit codex path
+./install.sh --dev                                   # Dev mode (linked directly to repo)
 ```
 
-Open a **new Antigravity conversation** (or check `Gemini × GPT Duo` in Antigravity Customizations) and the collaboration mode is live across all workspaces.
+#### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/smallpinksquare/gemini-gpt-duo.git
+cd gemini-gpt-duo
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Custom options:
+
+```powershell
+.\install.ps1 -Model gpt-6.2-sol -Effort high        # Override default model & effort
+.\install.ps1 -CodexBin "C:\path\to\codex.cmd"       # Explicit codex path
+.\install.ps1 -Dev                                   # Dev mode (linked directly to repo)
+```
+
+> **Self-contained install**: Both installers run unit tests, resolve absolute paths for `node` and `codex`, copy the zero-dependency MCP server into `~/.gemini/config/plugins/gemini-gpt-duo/server/` (`%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\server\` on Windows), and install `duo-watch` & `duo-analyze`. You can safely move or delete the cloned repo afterward.
+
+Open a **new Antigravity conversation** (or verify `Gemini × GPT Duo` in Antigravity Customizations) and the collaboration mode is live across all workspaces.
 
 ### Uninstall
 
 ```bash
+# macOS / Linux
 ./uninstall.sh                # Removes plugin & CLI launchers, keeps ~/.gemini/codex-duo/ archives
 ./uninstall.sh --purge-data   # Also removes archived runs and metrics
+```
+
+```powershell
+# Windows (PowerShell)
+.\uninstall.ps1               # Removes plugin & CLI launchers, keeps archives
+.\uninstall.ps1 -PurgeData    # Also removes archived runs and metrics
 ```
 
 ---
@@ -215,8 +235,10 @@ Edit `env` inside `~/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json` to c
 
 ```text
 gemini-gpt-duo/
-├── install.sh                    # Cross-platform self-contained installer (supports --dev)
-├── uninstall.sh                  # Clean uninstaller (supports --purge-data)
+├── install.sh                    # macOS / Linux self-contained installer (supports --dev)
+├── uninstall.sh                  # macOS / Linux uninstaller (supports --purge-data)
+├── install.ps1                   # Windows PowerShell self-contained installer (supports -Dev)
+├── uninstall.ps1                 # Windows PowerShell uninstaller (supports -PurgeData)
 ├── mcp-server/
 │   ├── src/
 │   │   ├── server.mjs            # MCP entry: 6 orthogonal tools (duo_think/code/wait/intervene/followup/manage)

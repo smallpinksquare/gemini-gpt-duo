@@ -6,7 +6,12 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { CodexRunner } from "../src/codex-runner.mjs";
-import { buildExecArgs, buildResumeArgs, loadConfig } from "../src/config.mjs";
+import {
+  buildExecArgs,
+  buildResumeArgs,
+  loadConfig,
+  prepareCodexSpawn,
+} from "../src/config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_PATH = path.resolve(__dirname, "../src/server.mjs");
@@ -20,18 +25,43 @@ function makeTmpDir(prefix) {
 function writeMockCodexScript(dir, body) {
   const scriptPath = path.join(dir, "mock-codex.mjs");
   fs.writeFileSync(scriptPath, `#!/usr/bin/env node\n${body}\n`, { mode: 0o755 });
+  if (process.platform === "win32") {
+    const cmdPath = path.join(dir, "mock-codex.cmd");
+    fs.writeFileSync(
+      cmdPath,
+      `@echo off\r\n"${process.execPath}" "%~dp0mock-codex.mjs" %*\r\n`,
+      "utf8"
+    );
+    return cmdPath;
+  }
   return scriptPath;
 }
 
-test("config builds exact gpt-6.2-astra xhigh non-fast args", () => {
+test("config builds exact gpt-6.2-astra xhigh non-fast args and handles Windows .cmd spawn", () => {
   const cfg = loadConfig({
-    CODEX_BIN: "/bin/echo",
-    DUO_ARCHIVE_DIR: "/tmp/duo-test",
+    CODEX_BIN: process.execPath,
+    DUO_ARCHIVE_DIR: path.join(os.tmpdir(), "duo-test"),
   });
   assert.equal(cfg.defaultModel, "gpt-6.2-astra");
   assert.equal(cfg.defaultEffort, "xhigh");
   assert.equal(cfg.disableFast, true);
   assert.equal(cfg.ignoreUserConfig, true);
+
+  const winCmd = prepareCodexSpawn(
+    "C:\\Users\\Alice Smith\\AppData\\Roaming\\npm\\codex.cmd",
+    ["exec", "-C", "C:\\My Projects\\repo", "-"],
+    "win32"
+  );
+  assert.match(winCmd.command, /cmd\.exe$/i);
+  assert.equal(winCmd.extraOptions.windowsVerbatimArguments, true);
+  assert.equal(winCmd.args[0], "/d");
+  assert.equal(winCmd.args[2], "/c");
+  assert.match(winCmd.args[3], /"C:\\Users\\Alice Smith\\AppData\\Roaming\\npm\\codex\.cmd"/);
+  assert.match(winCmd.args[3], /"C:\\My Projects\\repo"/);
+
+  const winExe = prepareCodexSpawn("C:\\tools\\codex.exe", ["exec", "-"], "win32");
+  assert.equal(winExe.command, "C:\\tools\\codex.exe");
+  assert.equal(winExe.extraOptions.windowsHide, true);
 
   const execBuilt = buildExecArgs(cfg, {
     sandbox: "read-only",
@@ -257,7 +287,7 @@ test("duo_followup enforces callback cap guardrail after 2 rounds", async () => 
 
 test("MCP stdio server handshake, tools/list, and health tool work end-to-end", async () => {
   const child = spawn(process.execPath, [SERVER_PATH], {
-    env: { ...process.env, CODEX_BIN: "/bin/echo" },
+    env: { ...process.env, CODEX_BIN: process.execPath },
     stdio: ["pipe", "pipe", "pipe"],
   });
 

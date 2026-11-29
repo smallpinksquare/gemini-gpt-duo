@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { listRecentRuns, loadRunMeta } from "./archive.mjs";
-import { loadConfig } from "./config.mjs";
+import { loadConfig, prepareCodexSpawn } from "./config.mjs";
 
 const config = loadConfig();
 const ACTIVE_PATH =
@@ -297,10 +297,14 @@ function launchNativeResume(codexBin, threadId, cwd) {
   console.log(
     `\n${c.cyan}Launching native Codex CLI TUI: ${bin} resume ${threadId}${c.reset}\n`
   );
-  spawnSync(bin, ["resume", threadId], {
+  const prepared = prepareCodexSpawn(bin, ["resume", threadId]);
+  spawnSync(prepared.command, prepared.args, {
     cwd: cwd && fs.existsSync(cwd) ? cwd : process.cwd(),
     stdio: "inherit",
     env: { ...process.env },
+    ...(prepared.extraOptions?.windowsVerbatimArguments
+      ? { windowsVerbatimArguments: true }
+      : {}),
   });
 }
 
