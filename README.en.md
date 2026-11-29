@@ -35,37 +35,13 @@ Rather than an on-demand skill you have to remember to invoke, **Gemini × GPT D
 
 ## Architecture & Core Mechanisms
 
-```mermaid
-flowchart TD
-    U["User Prompt"] --> G["Antigravity Lead (Gemini)<br/>Always-on rules/AGENTS.md"]
-
-    G -->|"L0 Light / Chores"| D["Gemini handles directly"]
-    G -->|"L1 Math / Theory"| T1["duo_think (read-only)"]
-    G -->|"L2 Architecture / Design"| T2["duo_think (read-only)"]
-    G -->|"L3 Heavy Coding / Debug"| C["duo_code (workspace-write)"]
-
-    subgraph MCP["Zero-Dependency MCP Server: duo-codex (Node 20+)"]
-        R["Codex Runner<br/>Zero-Token Event Watcher · Lock · Early-Wake"]
-        CLI["codex exec / resume --json<br/>gpt-6.2-astra · xhigh · fast=off"]
-        ARC["~/.gemini/codex-duo/<br/>runs/ Raw+Diff · active.json · metrics.jsonl"]
-        R --> CLI
-        R --> ARC
-    end
-
-    T1 --> R
-    T2 --> R
-    C --> R
-
-    ARC -. "0-Token Live Mirror" .-> W["duo-watch<br/>Terminal CLI Viewer (press r for native TUI)"]
-    ARC -. "0-Token Diagnostics" .-> A["duo-analyze<br/>Latency, Token and Friction Audit"]
-
-    CLI -->|"L1 Output"| TR["Gemini Fidelity-Preserving Rewrite<br/>(L1: 0 unsolicited callbacks)"]
-    CLI -->|"L2 / L3 Output + Git Diff"| REV{"Silent Post-hoc Audit<br/>(5 Objective Red Lines)"}
-    REV -->|"Clean"| TR
-    REV -->|"Red line hit (e.g. over-engineering)"| CB["duo_followup<br/>Surgical Callback (max 2 rounds)"]
-    CB --> R
-    TR --> OUT["Dual-Track Delivery<br/>Clear Gemini synthesis + Clickable GPT Raw and Diff links"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/architecture-en-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/architecture-en-light.svg" />
+    <img alt="Gemini × GPT Duo Architecture" src="./docs/architecture-en-light.svg" width="100%" />
+  </picture>
+</p>
 
 ### Four Key Design Pillars
 
@@ -246,6 +222,7 @@ gemini-gpt-duo/
 ├── uninstall.sh                  # macOS / Linux uninstaller (supports --purge-data)
 ├── install.ps1                   # Windows PowerShell self-contained installer (supports -Dev)
 ├── uninstall.ps1                 # Windows PowerShell uninstaller (supports -PurgeData)
+├── docs/                         # Bilingual light/dark vector architecture diagrams (SVG)
 ├── mcp-server/
 │   ├── src/
 │   │   ├── server.mjs            # MCP entry: 6 orthogonal tools (duo_think/code/wait/intervene/followup/manage)
