@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "codex": {
+      "command": "__NODE_BIN__",
+      "args": [
+        "__SERVER_ENTRY__"
+      ],
+      "env": {
+        "CODEX_BIN": "__CODEX_BIN__",
+        "DUO_DEFAULT_MODEL": "__DEFAULT_MODEL__",
+        "DUO_DEFAULT_EFFORT": "__DEFAULT_EFFORT__",
+        "DUO_DISABLE_FAST": "true",
+        "DUO_IGNORE_USER_CONFIG": "true",
+        "DUO_REASONING_SUMMARY": "concise",
+        "DUO_ARCHIVE_DIR": "__ARCHIVE_DIR__",
+        "DUO_ACTIVE_FILE": "__ACTIVE_FILE__",
+        "DUO_METRICS_FILE": "__METRICS_FILE__",
+        "DUO_FEEDBACK_FILE": "__FEEDBACK_FILE__",
+        "DUO_SYNC_WAIT_SEC": "120",
+        "DUO_MAX_RUNTIME_SEC": "14400",
+        "DUO_STALL_WARN_SEC_CMD": "1800"
+      }
+    }
+  }
+}

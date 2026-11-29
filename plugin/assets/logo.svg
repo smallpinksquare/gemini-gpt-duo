@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="geminiGrad" x1="20" y1="20" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F8CFF"/>
+      <stop offset="100%" stop-color="#7C5CFF"/>
+    </linearGradient>
+    <linearGradient id="gptGrad" x1="48" y1="44" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer subtle orbital bridge ring (works on both light and dark backgrounds) -->
+  <circle cx="64" cy="64" r="46" stroke="url(#gptGrad)" stroke-width="4.5" stroke-dasharray="18 10" stroke-linecap="round" opacity="0.85"/>
+  <!-- GPT deep reasoning hexagon core (bottom-right) -->
+  <path d="M84 54 L103 65 L103 87 L84 98 L65 87 L65 65 Z" fill="url(#gptGrad)" fill-opacity="0.18" stroke="url(#gptGrad)" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="84" cy="76" r="6" fill="url(#gptGrad)"/>
+  <!-- Gemini crisp 4-point star orchestrator (top-left) -->
+  <path d="M48 22 C50 40 56 46 74 48 C56 50 50 56 48 74 C46 56 40 50 22 48 C40 46 46 40 48 22 Z" fill="url(#geminiGrad)"/>
+  <!-- Callback link node -->
+  <path d="M58 64 L72 72" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+</svg>

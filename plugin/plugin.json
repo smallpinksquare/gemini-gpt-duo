@@ -1,0 +1,21 @@
+{
+  "name": "gemini-gpt-duo",
+  "displayName": "Gemini × GPT Duo",
+  "version": "1.0.0",
+  "description": "Always-on dual-model collaboration plugin for Antigravity + OpenAI Codex CLI: Gemini orchestrates, watches live telemetry, applies evidence-backed post-hoc engineering callbacks, and translates GPT deep thinking into clear, rigorous prose with archived originals.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "smallpinksquare",
+    "url": "https://github.com/smallpinksquare"
+  },
+  "homepage": "https://github.com/smallpinksquare/gemini-gpt-duo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/smallpinksquare/gemini-gpt-duo"
+  },
+  "suggestedPrompts": [
+    "帮我推导并严谨分析这个数学/算法问题（走 L1 深度思考 + 保真转译）",
+    "设计这个工程模块的架构方案，如果过复杂请回调精简（走 L2 架构设计 + 回调监督）",
+    "把当前项目里的这个功能/Bug 交给 Codex 完整实现并验收（走 L3 委托编程 + Diff 验收）"
+  ]
+}

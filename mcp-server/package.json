@@ -1,0 +1,11 @@
+{
+  "name": "duo-codex-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency MCP Server bridging Antigravity (Gemini) and OpenAI Codex CLI (gpt-6.2-astra / xhigh / non-fast) with live JSONL telemetry, mid-flight intervention, callback governance, and verbatim archiving.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,255 @@
+<div align="center">
+
+<img src="./plugin/assets/logo.svg" alt="Gemini × GPT Duo Logo" width="96" height="96" />
+
+# Gemini × GPT Duo
+
+**Gemini leads, communicates clearly, and executes crisply in the foreground; GPT (OpenAI Codex CLI) thinks deeply, proves rigorously, and codes heavily in the background.**
+
+[![CI](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml/badge.svg)](https://github.com/smallpinksquare/gemini-gpt-duo/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
+[![Platform](https://img.shields.io/badge/Antigravity-Global%20Plugin-4F8CFF)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+[简体中文](./README.md) | **English**
+
+</div>
+
+---
+
+## Why This Direction?
+
+Most multi-CLI bridges go the opposite way (Codex or Claude orchestrating Gemini as a worker). In day-to-day engineering and research, the reverse division of labor matches each model's real strengths far better:
+
+| Scenario | Gemini Alone | GPT / Codex Alone | **Gemini × GPT Duo** |
+| :--- | :--- | :--- | :--- |
+| **Everyday Q&A & small edits** | Fast, direct, clear | Heavy startup latency, overkill | **L0 Direct**: Gemini handles it immediately with zero Codex overhead |
+| **Math proofs & formal theory** | Occasionally misses edge depth | Deep & rigorous, often dense/stiff | **L1 Deep Think + Fidelity Translation**: GPT derives freely (no meddling) → Gemini rewrites into clear prose while preserving every premise & edge case + links raw output |
+| **System & architecture design** | Clean and pragmatic | Thorough, prone to **over-engineering** | **L2 Post-hoc Callback**: Let GPT design first; **only send a surgical callback if real bloat/defects appear** (zero premature micromanagement) |
+| **Heavy coding & research repro** | Long chains can drift | Strong implementation, can stall on env/sandbox | **L3 Delegated Coding**: Gemini strips trivial chores & pre-checks env → Codex implements & tests → zero-token live watcher → Git diff audit |
+
+Rather than an on-demand skill you have to remember to invoke, **Gemini × GPT Duo** ships as an **always-on global Antigravity Plugin** with a single toggle in Antigravity Customizations.
+
+---
+
+## Architecture & Core Mechanisms
+
+```mermaid
+flowchart LR
+    U["User Prompt"] --> G["Antigravity Lead (Gemini)\nAlways-on rules/AGENTS.md"]
+
+    G -->|"L0 Light / explicit chores"| D["Gemini handles directly"]
+    G -->|"L1 Math / Theory"| T1["duo_think (read-only)"]
+    G -->|"L2 Architecture / Design"| T2["duo_think (read-only)"]
+    G -->|"L3 Heavy Coding / Debug"| C["duo_code (workspace-write)"]
+
+    subgraph MCP["Zero-Dependency MCP Server: duo-codex (Node >= 20)"]
+        T1 & T2 & C --> R["Codex Runner\nZero-Token Event Watcher · Single-Writer Lock · Early-Wake"]
+        R --> CLI["codex exec / resume --json\ngpt-6.2-astra · xhigh · fast=off"]
+        R --> ARC["~/.gemini/codex-duo/\nruns/ Raw+Diff · active.json · metrics.jsonl"]
+    end
+
+    ARC -. "0-Token Live Mirror" .-> W["duo-watch\nPure Terminal CLI Viewer (press r for native TUI)"]
+    ARC -. "0-Token Diagnostics" .-> A["duo-analyze\nLatency / Token / Friction Audit"]
+
+    T1 --> TR["Gemini Fidelity-Preserving Rewrite\n(L1: 0 unsolicited callbacks)"]
+    T2 & C --> REV{"Silent Post-hoc Audit\n(5 Objective Red Lines)"}
+    REV -->|"Clean"| TR
+    REV -->|"Red line hit (e.g. over-engineering)"| CB["duo_followup\nSurgical Callback (max 2 rounds)"] --> R
+    TR --> OUT["Dual-Track Delivery:\n1. Clear, rigorous Gemini synthesis\n2. Clickable raw GPT & Git diff links"]
+```
+
+### Four Key Design Pillars
+
+1. **Domain-Gated Post-hoc Callback Governance**
+   - **Zero Premature Micromanagement**: Round 1 passes facts, goals, env constraints, and explicit user requirements—never speculative architectural lecturing.
+   - **L1 Math / Formal Theory**: Content-level callbacks are **off by default**. Dense wording is Gemini's job to rewrite clearly, never a reason to bounce work back to GPT.
+   - **L2/L3 Engineering & Coding**: After inspecting GPT's plan and auto-captured `git diff`, Gemini triggers a structured 3-part surgical callback (*what to keep* + *exact defect with evidence* + *clear convergence target*) **only** when hitting one of 5 objective red lines (over-engineering, missed requirement/scope creep, constraint violation, severe structural flaw, or missing verification), capped at 2 rounds.
+2. **Zero-Token Event-Driven Monitoring + Instant Anomaly Early-Wake**
+   - The local Node MCP server tails `codex exec --json` in real time at **zero token cost**.
+   - While healthy, it sleeps quietly up to `120s` per wait slice (supporting up to **4-hour** scientific runs and **30-minute** single in-flight shell commands without false stall alerts). The millisecond Codex **finishes, hits 3 repeated command failures (`loop_warning`), errors fatally, or genuinely stalls**, the watcher immediately wakes Gemini for targeted `duo_intervene` course correction.
+3. **Pure-Terminal Live CLI Viewer: `duo-watch` (No Web UI Needed)**
+   - Keep a single terminal tab open running `duo-watch` (in Antigravity's integrated terminal or iTerm2). It automatically follows every background Codex job across workspaces, rendering reasoning summaries, commands + exit codes, file edits, and token usage live.
+   - Press **`r`** after a turn finishes to drop straight into the **100% native `codex resume <thread_id>` TUI**.
+4. **Verbatim Archiving & Flaw Analytics: `duo-analyze`**
+   - Every round archives verbatim GPT output (`raw-rN.md`), full Git diff (`diff-rN.patch`), JSONL traces, exact official GPT token usage (input / cached / output / reasoning), callback defect tags, and time-waste/friction metrics into `~/.gemini/codex-duo/metrics.jsonl`.
+
+---
+
+## Terminal Previews
+
+### `duo-watch` (Live Terminal Stream)
+
+```text
+╭─ Codex CLI Live ──────────────────────────────────────────────────────────
+│ Model  : gpt-6.2-astra (effort=xhigh, fast=off, sandbox=workspace-write)
+│ Run    : 135700-my_project-d227 (Round 1 · engineering_code · running)
+│ Workdir: /path/to/your/workspace
+│ Thread : 01a1f787-9659-7d03-bb7c-3fd70559d5da
+╰──────────────────────────────────────────────────────────────────────────────
+◆ Codex thinking (gpt-6.2-astra · xhigh)...
+$ python3 -m unittest discover -s tests
+  ✓ exit 0 python3 -m unittest discover -s tests
+  ~ update src/kernel.c
+  ~ update src/core.py
+── turn completed (2m 14s) · tokens: in=1,075,944 (cached=968,320) out=19,392 reasoning=4,592 ──
+● Status: completed (2m 14s)
+  Raw archive : ~/.gemini/codex-duo/runs/2026-11-29/.../raw-r1.md
+  Git diff    : ~/.gemini/codex-duo/runs/2026-11-29/.../diff-r1.patch
+  Native TUI  : codex resume 01a1f787-9659-7d03-bb7c-3fd70559d5da (or press [r])
+```
+
+### `duo-analyze` (Zero-Token Diagnostics)
+
+```text
+=== Gemini x GPT Duo 运行体检报告（近 30 天）===
+样本量: 5 次任务 / 6 轮执行（metrics.jsonl=6, 历史回填=0, 人工反馈=1）
+
+【1. 耗时与稳定性】
+  状态分布     : {"completed":5,"intervened":1}
+  平均 / P90 耗时: 6m 18s / 14m 20s
+  事后回调率   : 1/5 (20%) | 中途纠偏任务: 1
+  Shell 命令   : 82 次运行, 4 次失败 (失败率 5%)
+  无用功与摩擦 : 全局Skill/外部工具绕路=0 次 | 环境/沙箱报错摩擦=0 次 | 超时/中断损耗时长=0s
+
+【2. Token 消耗统计】
+  GPT 总输入   : 3,420,110 (缓存命中 3,146,501 = 92%, 新增输入 273,609)
+  GPT 总输出   : 48,920 (其中推理 reasoning=14,120, 占比 29%)
+  GPT 合计     : 3,469,030 tokens
+```
+
+---
+
+## 30-Second Quick Start
+
+### Prerequisites
+- **Google Antigravity** (Desktop App / IDE / `agy` CLI)
+- **Node.js >= 20** (zero third-party npm packages required)
+- **OpenAI Codex CLI** installed and logged in (auto-detects `codex` on `PATH`, `nvm`, Homebrew, `~/.local/bin`, and macOS `ChatGPT.app`)
+
+### Install
+
+```bash
+git clone https://github.com/smallpinksquare/gemini-gpt-duo.git
+cd gemini-gpt-duo
+./install.sh
+```
+
+> **Self-contained install**: `./install.sh` runs all 8 unit tests, resolves absolute paths for `node` and `codex`, copies the zero-dependency MCP server into `~/.gemini/config/plugins/gemini-gpt-duo/server/`, and installs `duo-watch` and `duo-analyze`. You can safely move or delete the cloned repo afterward.
+
+Custom installation options:
+
+```bash
+# Override default model & reasoning effort
+DUO_MODEL=gpt-6.2-sol DUO_EFFORT=high ./install.sh
+
+# Specify an explicit codex binary path
+CODEX_BIN=/path/to/codex ./install.sh
+
+# Developer linked mode (points directly at this repo's mcp-server/src/)
+./install.sh --dev
+```
+
+Open a **new Antigravity conversation** (or check `Gemini × GPT Duo` in Antigravity Customizations) and the collaboration mode is live across all workspaces.
+
+### Uninstall
+
+```bash
+./uninstall.sh                # Removes plugin & CLI launchers, keeps ~/.gemini/codex-duo/ archives
+./uninstall.sh --purge-data   # Also removes archived runs and metrics
+```
+
+---
+
+## Everyday Usage & Overrides
+
+Just talk naturally—Gemini automatically classifies each turn into `L0 / L1 / L2 / L3`. Override routing anytime with natural phrases:
+
+| Phrase (CN / EN) | Behavior |
+| :--- | :--- |
+| `直接答` / `Gemini 来` / `Answer directly` | Force **L0** (Gemini only, skip Codex) |
+| `让 GPT 想` / `深度思考` / `Ask GPT to think` | Force **L1 / L2** (read-only deep reasoning + fidelity rewrite) |
+| `给 Codex 写` / `Delegate to Codex` | Force **L3** (workspace-write implementation + Git diff audit) |
+| `不要指导` / `Skip callback` | Skip post-hoc callback review; deliver fidelity rewrite directly |
+| `看 GPT 原文` / `Show raw GPT output` | Read/display the archived `raw-rN.md` |
+| `分析运行数据` / `Analyze Duo metrics` | Run `duo_manage(action="analytics")` and propose targeted improvements |
+| `记一下：...` / `Record feedback: ...` | Log user feedback via `duo_manage(action="record_feedback")` |
+
+### Companion CLI Commands
+
+```bash
+duo-watch              # Live-follow active and future Codex jobs (press [r] for native Codex TUI)
+duo-watch --last       # Replay the latest run in CLI format
+duo-watch --list       # List recent archived runs
+duo-watch --resume     # Jump straight into native `codex resume` for the latest thread
+
+duo-analyze            # 30-day diagnostics & exact GPT token summary
+duo-analyze --days 7   # Last 7 days (--days 0 for all time)
+duo-analyze --json     # Structured JSON report
+```
+
+---
+
+## Configuration Reference
+
+Edit `env` inside `~/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json` to customize behavior:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `CODEX_BIN` | Auto-detected | Absolute path to the `codex` binary |
+| `DUO_DEFAULT_MODEL` | `gpt-6.2-astra` | Default Codex model slug |
+| `DUO_DEFAULT_EFFORT` | `xhigh` | Reasoning effort (`low` / `medium` / `high` / `xhigh` / `max` / `ultra`) |
+| `DUO_DISABLE_FAST` | `true` | Forces standard tier (`-c service_tier=default --disable fast_mode`) |
+| `DUO_IGNORE_USER_CONFIG` | `true` | Skips unrelated MCPs in `~/.codex/config.toml` while keeping `~/.codex/auth.json` |
+| `DUO_REASONING_SUMMARY` | `concise` | Live reasoning summaries (set `""` to disable) |
+| `DUO_SYNC_WAIT_SEC` | `120` | Healthy wait slice in seconds (anomalies/completion wake immediately) |
+| `DUO_MAX_RUNTIME_SEC` | `14400` | Hard runtime ceiling (default 4h for long research jobs; max 12h) |
+| `DUO_STALL_WARN_SEC_CMD` | `1800` | Quiet tolerance while a single shell command is actively running (30m) |
+| `DUO_STALL_WARN_SEC_THINK` | `360` | Quiet tolerance during pure reasoning phase (6m) |
+| `DUO_ARCHIVE_DIR` | `~/.gemini/codex-duo/runs` | Global archive directory (zero Git pollution in workspaces) |
+
+---
+
+## Repository Layout
+
+```text
+gemini-gpt-duo/
+├── install.sh                    # Cross-platform self-contained installer (supports --dev)
+├── uninstall.sh                  # Clean uninstaller (supports --purge-data)
+├── mcp-server/
+│   ├── src/
+│   │   ├── server.mjs            # MCP entry: 6 orthogonal tools (duo_think/code/wait/intervene/followup/manage)
+│   │   ├── mcp-stdio.mjs         # Zero-dependency JSON-RPC 2.0 MCP Stdio server
+│   │   ├── codex-runner.mjs      # Process runner, live JSONL telemetry, early-wake & intervention
+│   │   ├── analytics.mjs         # Zero-token local diagnostics & flaw analytics engine
+│   │   ├── archive.mjs           # Verbatim Markdown archiving, active.json & metrics JSONL
+│   │   ├── git-audit.mjs         # Single-writer repo lock & pre/post Git diff auditing
+│   │   ├── config.mjs            # Cross-platform binary discovery & CLI flag builder
+│   │   ├── watch-cli.mjs         # duo-watch live terminal viewer + native TUI takeover
+│   │   └── analyze-cli.mjs       # duo-analyze CLI entry
+│   └── test/
+│       ├── runner.test.mjs       # 8 offline unit tests
+│       └── e2e-live.mjs          # Optional live Codex CLI E2E test
+└── plugin/
+    ├── plugin.json               # Antigravity plugin manifest
+    ├── assets/logo.svg           # Dual-core SVG icon
+    ├── rules/AGENTS.md           # Always-on routing, callback & fidelity-rewrite protocol
+    ├── mcp_config.json.template  # MCP server template
+    ├── hooks.json.template       # SessionStart health-check hook template
+    └── scripts/session-check.mjs # <100ms preflight check (silent when healthy)
+```
+
+## Development & Testing
+
+```bash
+# Run all unit tests (zero dependencies, works offline)
+node --test mcp-server/test/runner.test.mjs
+
+# Optional: run live E2E test against your logged-in Codex CLI
+node mcp-server/test/e2e-live.mjs
+```
+
+## License
+
+[MIT](./LICENSE) © [smallpinksquare](https://github.com/smallpinksquare)

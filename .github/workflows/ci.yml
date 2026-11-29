@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node-version: [20, 22]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run MCP server & analytics unit tests
+        run: node --test mcp-server/test/runner.test.mjs
+
+      - name: Smoke-test self-contained install & uninstall in isolated HOME
+        run: |
+          chmod +x ./install.sh ./uninstall.sh
+          FAKE_HOME="$(mktemp -d)"
+          FAKE_BIN="${FAKE_HOME}/bin"
+          mkdir -p "${FAKE_BIN}"
+          HOME="${FAKE_HOME}" DUO_BIN_DIR="${FAKE_BIN}" CODEX_BIN="/bin/echo" ./install.sh --skip-tests
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/plugin.json"
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json"
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/hooks.json"
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/rules/AGENTS.md"
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/assets/logo.svg"
+          test -f "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo/server/server.mjs"
+          HOME="${FAKE_HOME}" "${FAKE_BIN}/duo-watch" --help >/dev/null
+          HOME="${FAKE_HOME}" "${FAKE_BIN}/duo-analyze" --days 30 >/dev/null
+          HOME="${FAKE_HOME}" DUO_BIN_DIR="${FAKE_BIN}" ./uninstall.sh --purge-data
+          test ! -d "${FAKE_HOME}/.gemini/config/plugins/gemini-gpt-duo"
+          test ! -f "${FAKE_BIN}/duo-watch"
+          test ! -f "${FAKE_BIN}/duo-analyze"
+          rm -rf "${FAKE_HOME}"

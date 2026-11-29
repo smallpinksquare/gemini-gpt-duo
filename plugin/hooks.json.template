@@ -1,0 +1,11 @@
+{
+  "duo-codex-preflight": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "__NODE_BIN__ ./scripts/session-check.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
