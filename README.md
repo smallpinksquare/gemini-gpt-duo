@@ -36,28 +36,35 @@
 ## 核心架构与机制
 
 ```mermaid
-flowchart LR
-    U["用户自然语言输入"] --> G["Antigravity 主控 (Gemini)\n常驻协议 rules/AGENTS.md"]
+flowchart TD
+    U["用户自然语言输入"] --> G["Antigravity 主控 (Gemini)<br/>常驻协议 rules/AGENTS.md"]
 
-    G -->|"L0 轻任务/明确杂活"| D["Gemini 秒回 / 直接改"]
-    G -->|"L1 数学/理论"| T1["duo_think (read-only)"]
-    G -->|"L2 架构/工程设计"| T2["duo_think (read-only)"]
-    G -->|"L3 重度编程/Debug"| C["duo_code (workspace-write)"]
+    G -->|"L0 轻任务 / 明确杂活"| D["Gemini 秒回 / 直接改"]
+    G -->|"L1 数学 / 理论"| T1["duo_think (read-only)"]
+    G -->|"L2 架构 / 工程设计"| T2["duo_think (read-only)"]
+    G -->|"L3 重度编程 / Debug"| C["duo_code (workspace-write)"]
 
-    subgraph MCP["零依赖 MCP Server: duo-codex (Node >= 20)"]
-        T1 & T2 & C --> R["Codex 进程管理器\n零 Token 事件驱动监控 · 单写者锁 · 自动早停"]
-        R --> CLI["codex exec / resume --json\ngpt-6.2-astra · xhigh · fast=off"]
-        R --> ARC["~/.gemini/codex-duo/\nruns/ 原文+Diff · active.json · metrics.jsonl"]
+    subgraph MCP["零依赖 MCP Server: duo-codex (Node 20+)"]
+        R["Codex 进程管理器<br/>零 Token 事件驱动监控 · 单写者锁 · 自动早停"]
+        CLI["codex exec / resume --json<br/>gpt-6.2-astra · xhigh · fast=off"]
+        ARC["~/.gemini/codex-duo/<br/>runs/ 原文+Diff · active.json · metrics.jsonl"]
+        R --> CLI
+        R --> ARC
     end
 
-    ARC -. "0 Token 实时镜像" .-> W["duo-watch\n纯终端 CLI 看板 (按 r 进原生 TUI)"]
-    ARC -. "0 Token 体检诊断" .-> A["duo-analyze\n耗时/Token/无用功分析"]
+    T1 --> R
+    T2 --> R
+    C --> R
 
-    T1 --> TR["Gemini 保真转译\n(L1 默认 0 干预)"]
-    T2 & C --> REV{"事后静默审视\n(5 条客观红线)"}
+    ARC -. "0 Token 实时镜像" .-> W["duo-watch<br/>纯终端 CLI 看板 (按 r 进原生 TUI)"]
+    ARC -. "0 Token 体检诊断" .-> A["duo-analyze<br/>耗时、Token 与无用功分析"]
+
+    CLI -->|"L1 原始输出"| TR["Gemini 保真转译<br/>(L1 默认 0 干预)"]
+    CLI -->|"L2 / L3 输出 + Git Diff"| REV{"事后静默审视<br/>(5 条客观红线)"}
     REV -->|"无硬伤"| TR
-    REV -->|"命中红线 (如过度设计)"| CB["duo_followup\n手术刀式回调 (≤ 2 轮)"] --> R
-    TR --> OUT["双轨交付:\n1. Gemini 人话严谨成稿\n2. 可点击 GPT 原文 / Diff 链接"]
+    REV -->|"命中红线 (如过度设计)"| CB["duo_followup<br/>手术刀式回调 (最多 2 轮)"]
+    CB --> R
+    TR --> OUT["双轨交付<br/>Gemini 人话严谨成稿 + 可点击 GPT 原文与 Diff 链接"]
 ```
 
 ### 四大核心特性

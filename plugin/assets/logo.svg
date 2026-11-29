@@ -1,21 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <linearGradient id="geminiGrad" x1="20" y1="20" x2="88" y2="88" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F8CFF"/>
-      <stop offset="100%" stop-color="#7C5CFF"/>
+    <!-- Authentic Google Gemini multi-stop luminous gradient -->
+    <linearGradient id="geminiGrad" x1="48" y1="48" x2="452" y2="452" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1BA1E3"/>
+      <stop offset="32%" stop-color="#4285F4"/>
+      <stop offset="68%" stop-color="#9B72CB"/>
+      <stop offset="100%" stop-color="#D96570"/>
     </linearGradient>
-    <linearGradient id="gptGrad" x1="48" y1="44" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+
+    <!-- Jewel-like inner specular highlight on Gemini sparkle -->
+    <radialGradient id="geminiSheen" cx="38%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.40"/>
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Authentic OpenAI / GPT emerald-teal gradient -->
+    <linearGradient id="openaiGrad" x1="1.5" y1="1.5" x2="22.5" y2="22.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1FD68E"/>
+      <stop offset="48%" stop-color="#10A37F"/>
+      <stop offset="100%" stop-color="#097A64"/>
     </linearGradient>
+
+    <!-- Delegation flow arc (Gemini -> GPT) -->
+    <linearGradient id="arcTopRight" x1="166.2" y1="42.1" x2="215.2" y2="92.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="100%" stop-color="#10A37F"/>
+    </linearGradient>
+
+    <!-- Callback / fidelity rewrite flow arc (GPT -> Gemini) -->
+    <linearGradient id="arcBottomLeft" x1="89.8" y1="213.9" x2="40.8" y2="163.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10A37F"/>
+      <stop offset="100%" stop-color="#9B72CB"/>
+    </linearGradient>
+
+    <!-- Transparent cutout mask for crisp separation if Gemini tips approach OpenAI blossom -->
+    <mask id="openaiCutout">
+      <rect width="256" height="256" fill="white"/>
+      <g transform="translate(15 15) scale(0.305)">
+        <path d="M256 32C256 167.43 167.43 256 32 256c135.43 0 224 88.57 224 224 0-135.43 88.57-224 224-224-135.43 0-224-88.57-224-224z" fill="black" stroke="black" stroke-width="26" stroke-linejoin="round"/>
+      </g>
+    </mask>
   </defs>
-  <!-- Outer subtle orbital bridge ring (works on both light and dark backgrounds) -->
-  <circle cx="64" cy="64" r="46" stroke="url(#gptGrad)" stroke-width="4.5" stroke-dasharray="18 10" stroke-linecap="round" opacity="0.85"/>
-  <!-- GPT deep reasoning hexagon core (bottom-right) -->
-  <path d="M84 54 L103 65 L103 87 L84 98 L65 87 L65 65 Z" fill="url(#gptGrad)" fill-opacity="0.18" stroke="url(#gptGrad)" stroke-width="5" stroke-linejoin="round"/>
-  <circle cx="84" cy="76" r="6" fill="url(#gptGrad)"/>
-  <!-- Gemini crisp 4-point star orchestrator (top-left) -->
-  <path d="M48 22 C50 40 56 46 74 48 C56 50 50 56 48 74 C46 56 40 50 22 48 C40 46 46 40 48 22 Z" fill="url(#geminiGrad)"/>
-  <!-- Callback link node -->
-  <path d="M58 64 L72 72" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Point-symmetric dual-direction collaboration arcs -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 166.23 42.13 A 94.0 94.0 0 0 1 215.16 92.79" stroke="url(#arcTopRight)" stroke-width="4.4" opacity="0.86"/>
+    <path d="M 205.30 86.86 L 215.16 92.79 L 216.95 81.43" stroke="#10A37F" stroke-width="4.2" opacity="0.92"/>
+
+    <path d="M 89.77 213.87 A 94.0 94.0 0 0 1 40.84 163.21" stroke="url(#arcBottomLeft)" stroke-width="4.4" opacity="0.86"/>
+    <path d="M 50.70 169.14 L 40.84 163.21 L 39.05 174.57" stroke="#9B72CB" stroke-width="4.2" opacity="0.92"/>
+  </g>
+
+  <!-- Authentic OpenAI / GPT 6-petal interwoven blossom knot (bottom-right) -->
+  <g mask="url(#openaiCutout)">
+    <g transform="translate(100 98) scale(5.42)">
+      <path fill="url(#openaiGrad)" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+    </g>
+  </g>
+
+  <!-- Authentic Google Gemini 4-point sparkle (top-left foreground lead) -->
+  <g transform="translate(15 15) scale(0.305)">
+    <path fill="url(#geminiGrad)" d="M256 32C256 167.43 167.43 256 32 256c135.43 0 224 88.57 224 224 0-135.43 88.57-224 224-224-135.43 0-224-88.57-224-224z"/>
+    <path fill="url(#geminiSheen)" d="M256 32C256 167.43 167.43 256 32 256c135.43 0 224 88.57 224 224 0-135.43 88.57-224 224-224-135.43 0-224-88.57-224-224z"/>
+  </g>
+
+  <!-- Companion micro Gemini sparkle -->
+  <g transform="translate(30 30) scale(0.052)">
+    <path fill="url(#geminiGrad)" opacity="0.92" d="M256 32C256 167.43 167.43 256 32 256c135.43 0 224 88.57 224 224 0-135.43 88.57-224 224-224-135.43 0-224-88.57-224-224z"/>
+  </g>
 </svg>

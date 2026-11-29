@@ -36,28 +36,35 @@ Rather than an on-demand skill you have to remember to invoke, **Gemini × GPT D
 ## Architecture & Core Mechanisms
 
 ```mermaid
-flowchart LR
-    U["User Prompt"] --> G["Antigravity Lead (Gemini)\nAlways-on rules/AGENTS.md"]
+flowchart TD
+    U["User Prompt"] --> G["Antigravity Lead (Gemini)<br/>Always-on rules/AGENTS.md"]
 
-    G -->|"L0 Light / explicit chores"| D["Gemini handles directly"]
+    G -->|"L0 Light / Chores"| D["Gemini handles directly"]
     G -->|"L1 Math / Theory"| T1["duo_think (read-only)"]
     G -->|"L2 Architecture / Design"| T2["duo_think (read-only)"]
     G -->|"L3 Heavy Coding / Debug"| C["duo_code (workspace-write)"]
 
-    subgraph MCP["Zero-Dependency MCP Server: duo-codex (Node >= 20)"]
-        T1 & T2 & C --> R["Codex Runner\nZero-Token Event Watcher · Single-Writer Lock · Early-Wake"]
-        R --> CLI["codex exec / resume --json\ngpt-6.2-astra · xhigh · fast=off"]
-        R --> ARC["~/.gemini/codex-duo/\nruns/ Raw+Diff · active.json · metrics.jsonl"]
+    subgraph MCP["Zero-Dependency MCP Server: duo-codex (Node 20+)"]
+        R["Codex Runner<br/>Zero-Token Event Watcher · Lock · Early-Wake"]
+        CLI["codex exec / resume --json<br/>gpt-6.2-astra · xhigh · fast=off"]
+        ARC["~/.gemini/codex-duo/<br/>runs/ Raw+Diff · active.json · metrics.jsonl"]
+        R --> CLI
+        R --> ARC
     end
 
-    ARC -. "0-Token Live Mirror" .-> W["duo-watch\nPure Terminal CLI Viewer (press r for native TUI)"]
-    ARC -. "0-Token Diagnostics" .-> A["duo-analyze\nLatency / Token / Friction Audit"]
+    T1 --> R
+    T2 --> R
+    C --> R
 
-    T1 --> TR["Gemini Fidelity-Preserving Rewrite\n(L1: 0 unsolicited callbacks)"]
-    T2 & C --> REV{"Silent Post-hoc Audit\n(5 Objective Red Lines)"}
+    ARC -. "0-Token Live Mirror" .-> W["duo-watch<br/>Terminal CLI Viewer (press r for native TUI)"]
+    ARC -. "0-Token Diagnostics" .-> A["duo-analyze<br/>Latency, Token and Friction Audit"]
+
+    CLI -->|"L1 Output"| TR["Gemini Fidelity-Preserving Rewrite<br/>(L1: 0 unsolicited callbacks)"]
+    CLI -->|"L2 / L3 Output + Git Diff"| REV{"Silent Post-hoc Audit<br/>(5 Objective Red Lines)"}
     REV -->|"Clean"| TR
-    REV -->|"Red line hit (e.g. over-engineering)"| CB["duo_followup\nSurgical Callback (max 2 rounds)"] --> R
-    TR --> OUT["Dual-Track Delivery:\n1. Clear, rigorous Gemini synthesis\n2. Clickable raw GPT & Git diff links"]
+    REV -->|"Red line hit (e.g. over-engineering)"| CB["duo_followup<br/>Surgical Callback (max 2 rounds)"]
+    CB --> R
+    TR --> OUT["Dual-Track Delivery<br/>Clear Gemini synthesis + Clickable GPT Raw and Diff links"]
 ```
 
 ### Four Key Design Pillars
