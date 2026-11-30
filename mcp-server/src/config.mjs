@@ -42,7 +42,7 @@ function isExecutable(filePath) {
 
 export function isBundledChatGptCodexPath(filePath) {
   if (!filePath) return false;
-  return /ChatGPT\.app\/Contents\/Resources\/codex-cli/i.test(String(filePath));
+  return /ChatGPT\.app[\\/]Contents[\\/]Resources[\\/]codex-cli/i.test(String(filePath));
 }
 
 function getUnixCandidateCodexPaths() {

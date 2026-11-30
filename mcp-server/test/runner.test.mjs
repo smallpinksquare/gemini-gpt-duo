@@ -626,6 +626,10 @@ test("resolveCodexBin skips ChatGPT.app under auto mode while allowing explicit 
     isBundledChatGptCodexPath("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"),
     true
   );
+  assert.equal(
+    isBundledChatGptCodexPath("C:\\Temp\\ChatGPT.app\\Contents\\Resources\\codex-cli\\bin\\codex.cmd"),
+    true
+  );
   assert.equal(isBundledChatGptCodexPath("/opt/homebrew/bin/codex"), false);
 
   const tmp = makeTmpDir("duo-resolve-");

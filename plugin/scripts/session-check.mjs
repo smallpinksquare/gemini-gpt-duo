@@ -28,7 +28,7 @@ function isExecutable(p) {
 
 function isBundledChatGptCodexPath(p) {
   if (!p) return false;
-  return /ChatGPT\.app\/Contents\/Resources\/codex-cli/i.test(String(p));
+  return /ChatGPT\.app[\\/]Contents[\\/]Resources[\\/]codex-cli/i.test(String(p));
 }
 
 function findCodex() {
