@@ -83,7 +83,8 @@ function Resolve-CodexBinary {
 }
 
 $ResolvedNode = Resolve-NodeBinary -Explicit $NodeBin
-$ResolvedCodex = Resolve-CodexBinary -Explicit $CodexBin
+$ResolvedCodex = Resolve-CodexBinary -Explicit $(if ($CodexBin -and $CodexBin -ne "auto") { $CodexBin } else { "" })
+$ConfigCodexBin = if ($CodexBin) { $CodexBin } else { "auto" }
 $ResolvedBinDir = if ($BinDir) { $BinDir } else { Join-Path $HomeDir ".local\bin" }
 
 $NodeVersion = (& $ResolvedNode --version).Trim()
@@ -97,6 +98,7 @@ Write-Host "Source repo   : $ScriptDir"
 Write-Host "Install mode  : $(if ($Dev) { 'dev (linked to repo)' } else { 'self-contained copy' })"
 Write-Host "Node binary   : $ResolvedNode ($NodeVersion)"
 Write-Host "Codex binary  : $ResolvedCodex"
+Write-Host "CODEX_BIN cfg : $ConfigCodexBin"
 Write-Host "Default model : $Model (effort=$Effort, fast=off)"
 Write-Host "Plugin dir    : $InstallDir"
 Write-Host "CLI bin dir   : $ResolvedBinDir"
@@ -168,7 +170,8 @@ const mcpCfg = {
         DUO_FEEDBACK_FILE: feedbackFile,
         DUO_SYNC_WAIT_SEC: "120",
         DUO_MAX_RUNTIME_SEC: "14400",
-        DUO_STALL_WARN_SEC_CMD: "1800"
+        DUO_STALL_WARN_SEC_CMD: "1800",
+        DUO_INLINE_THRESHOLD_CHARS: "3000"
       }
     }
   }
@@ -187,7 +190,7 @@ const hooksCfg = {
   }
 };
 fs.writeFileSync(hooksPath, JSON.stringify(hooksCfg, null, 2) + "\n", "utf8");
-' $McpConfigPath $HooksConfigPath $ResolvedNode $ResolvedCodex $ServerEntry $Model $Effort $ArchiveDir $ActiveFile $MetricsFile $FeedbackFile
+' $McpConfigPath $HooksConfigPath $ResolvedNode $ConfigCodexBin $ServerEntry $Model $Effort $ArchiveDir $ActiveFile $MetricsFile $FeedbackFile
 if ($LASTEXITCODE -ne 0) { throw "Failed to render JSON configuration files." }
 
 Write-Host "[4/5] Installing global Windows CLI commands (duo-watch.cmd, duo-analyze.cmd)..."

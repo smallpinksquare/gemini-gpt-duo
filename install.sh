@@ -69,9 +69,24 @@ resolve_node() {
 }
 
 resolve_codex() {
+  local explicit="${CODEX_BIN:-}"
+  if [[ -n "$explicit" && "$explicit" != "auto" ]]; then
+    if [[ -x "$explicit" ]]; then
+      echo "$explicit"
+      return 0
+    fi
+    echo "ERROR: Specified CODEX_BIN is not executable: ${explicit}" >&2
+    exit 1
+  fi
+
+  local path_codex
+  path_codex="$(command -v codex 2>/dev/null || true)"
+  if [[ -n "$path_codex" && "$path_codex" == *"ChatGPT.app/Contents/Resources/codex-cli"* ]]; then
+    path_codex=""
+  fi
+
   local candidates=(
-    "${CODEX_BIN:-}"
-    "$(command -v codex 2>/dev/null || true)"
+    "${path_codex}"
     "/opt/homebrew/bin/codex"
     "/usr/local/bin/codex"
     "/usr/bin/codex"
@@ -80,8 +95,7 @@ resolve_codex() {
     "${HOME}/.volta/bin/codex"
     "${HOME}/.bun/bin/codex"
     "${HOME}/.pnpm-global/bin/codex"
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+    "${HOME}/.cargo/bin/codex"
   )
 
   # Also scan nvm installations if present
@@ -97,7 +111,8 @@ resolve_codex() {
       return 0
     fi
   done
-  echo "ERROR: Could not find an executable codex binary. Install OpenAI Codex CLI or set CODEX_BIN=/abs/path/to/codex and retry." >&2
+  echo "ERROR: Could not find a standalone codex CLI binary." >&2
+  echo "Install OpenAI Codex CLI (e.g. 'brew install --cask codex' or 'npm install -g @openai/codex') and retry, or pass CODEX_BIN=/abs/path/to/codex." >&2
   exit 1
 }
 
@@ -120,7 +135,8 @@ resolve_bin_dir() {
 }
 
 NODE_BIN="$(resolve_node)"
-CODEX_BIN="$(resolve_codex)"
+DETECTED_CODEX_BIN="$(resolve_codex)"
+CONFIG_CODEX_BIN="${CODEX_BIN:-auto}"
 BIN_DIR="$(resolve_bin_dir)"
 
 NODE_MAJOR="$("${NODE_BIN}" -p 'Number(process.versions.node.split(".")[0])')"
@@ -129,11 +145,14 @@ if [[ "${NODE_MAJOR}" -lt 20 ]]; then
   exit 1
 fi
 
+CODEX_VERSION="$("${DETECTED_CODEX_BIN}" --version 2>/dev/null | tail -n 1 || echo "unknown")"
+
 echo "=== Gemini x GPT Duo Installer ==="
 echo "Source repo   : ${SCRIPT_DIR}"
 echo "Install mode  : $([[ "${DEV_MODE}" == "true" ]] && echo "dev (linked to repo)" || echo "self-contained copy")"
 echo "Node binary   : ${NODE_BIN} ($("${NODE_BIN}" --version))"
-echo "Codex binary  : ${CODEX_BIN}"
+echo "Codex binary  : ${DETECTED_CODEX_BIN} (${CODEX_VERSION})"
+echo "CODEX_BIN cfg : ${CONFIG_CODEX_BIN}"
 echo "Default model : ${DEFAULT_MODEL} (effort=${DEFAULT_EFFORT}, fast=off)"
 echo "Plugin dir    : ${INSTALL_DIR}"
 echo "CLI bin dir   : ${BIN_DIR}"
@@ -200,7 +219,7 @@ text = text
   .replaceAll("__FEEDBACK_FILE__", feedbackFile);
 fs.writeFileSync(outPath, text, "utf8");
 ' "${SCRIPT_DIR}/plugin/mcp_config.json.template" "${INSTALL_DIR}/mcp_config.json" \
-  "${NODE_BIN}" "${CODEX_BIN}" "${SERVER_ENTRY}" "${DEFAULT_MODEL}" "${DEFAULT_EFFORT}" \
+  "${NODE_BIN}" "${CONFIG_CODEX_BIN}" "${SERVER_ENTRY}" "${DEFAULT_MODEL}" "${DEFAULT_EFFORT}" \
   "${ARCHIVE_DIR}" "${ACTIVE_FILE}" "${METRICS_FILE}" "${FEEDBACK_FILE}"
 
 "${NODE_BIN}" -e '

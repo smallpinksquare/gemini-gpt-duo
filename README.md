@@ -110,7 +110,7 @@ $ python3 -m unittest discover -s tests
 ### 前置条件
 - **Google Antigravity**（macOS / Linux / Windows 原生支持）
 - **Node.js >= 20**（零第三方 npm 依赖，无需 `npm install`）
-- 已安装并登录 **OpenAI Codex CLI**（自动探测 `PATH`、npm/pnpm/volta/nvm/scoop 及 macOS `ChatGPT.app` 内置的 `codex`，原生兼容 Windows `codex.exe` 与 `codex.cmd`）
+- 已安装并登录独立版 **OpenAI Codex CLI**（例如 `brew install --cask codex` 或 `npm install -g @openai/codex`；默认 `CODEX_BIN=auto` 每次启动自动按优先级查找独立版 CLI，不默认依赖 `ChatGPT.app` 桌面端内置文件，原生兼容 Windows `codex.exe` 与 `codex.cmd`）
 
 ### 安装
 
@@ -201,7 +201,7 @@ duo-analyze --json     # 输出完整结构化 JSON
 
 | 环境变量 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `CODEX_BIN` | 自动探测 | `codex` 可执行文件绝对路径 |
+| `CODEX_BIN` | `auto` | 每次启动自动探测独立版 `codex` CLI（不默认使用 `ChatGPT.app` 内置版）；需要固定路径时可填写绝对路径 |
 | `DUO_DEFAULT_MODEL` | `gpt-6.2-astra` | 默认 Codex 模型 |
 | `DUO_DEFAULT_EFFORT` | `xhigh` | 默认推理深度（`low` / `medium` / `high` / `xhigh` / `max` / `ultra`） |
 | `DUO_DISABLE_FAST` | `true` | 强制关闭 fast 模式（`-c service_tier=default --disable fast_mode`） |
@@ -211,6 +211,7 @@ duo-analyze --json     # 输出完整结构化 JSON
 | `DUO_MAX_RUNTIME_SEC` | `14400` | 单轮硬超时上限（默认 4 小时，适配长科研实验，最高可配 12 小时） |
 | `DUO_STALL_WARN_SEC_CMD` | `1800` | 运行单条长 Shell 命令时的静默容忍阈值（默认 30 分钟） |
 | `DUO_STALL_WARN_SEC_THINK` | `360` | 纯深度思考期无事件告警阈值（默认 6 分钟） |
+| `DUO_INLINE_THRESHOLD_CHARS` | `3000` | 短输出内联阈值（字符）；超过该长度时不直接将原文注入主对话，而是切换为同模型只读子代理完整转译 |
 | `DUO_ARCHIVE_DIR` | `~/.gemini/codex-duo/runs` | GPT 原文与 Diff 全局留档目录（零污染 Git 仓库） |
 
 ---

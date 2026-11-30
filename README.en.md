@@ -109,7 +109,7 @@ $ python3 -m unittest discover -s tests
 ### Prerequisites
 - **Google Antigravity** (macOS / Linux / Windows)
 - **Node.js >= 20** (zero third-party npm packages required)
-- **OpenAI Codex CLI** installed and logged in (auto-detects `codex` on `PATH`, npm/pnpm/volta/nvm/scoop, macOS `ChatGPT.app`, and Windows `codex.exe` / `codex.cmd`)
+- Standalone **OpenAI Codex CLI** installed and logged in (e.g. `brew install --cask codex` or `npm install -g @openai/codex`; `CODEX_BIN=auto` dynamically resolves standalone CLI binaries on startup without relying on `ChatGPT.app` internals, and natively supports Windows `codex.exe` / `codex.cmd`)
 
 ### Install
 
@@ -200,7 +200,7 @@ Edit `env` inside `~/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json` to c
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `CODEX_BIN` | Auto-detected | Absolute path to the `codex` binary |
+| `CODEX_BIN` | `auto` | Dynamically resolves standalone `codex` CLI on startup (excludes `ChatGPT.app` bundled binary); set an absolute path to pin explicitly |
 | `DUO_DEFAULT_MODEL` | `gpt-6.2-astra` | Default Codex model slug |
 | `DUO_DEFAULT_EFFORT` | `xhigh` | Reasoning effort (`low` / `medium` / `high` / `xhigh` / `max` / `ultra`) |
 | `DUO_DISABLE_FAST` | `true` | Forces standard tier (`-c service_tier=default --disable fast_mode`) |
@@ -210,6 +210,7 @@ Edit `env` inside `~/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json` to c
 | `DUO_MAX_RUNTIME_SEC` | `14400` | Hard runtime ceiling (default 4h for long research jobs; max 12h) |
 | `DUO_STALL_WARN_SEC_CMD` | `1800` | Quiet tolerance while a single shell command is actively running (30m) |
 | `DUO_STALL_WARN_SEC_THINK` | `360` | Quiet tolerance during pure reasoning phase (6m) |
+| `DUO_INLINE_THRESHOLD_CHARS` | `3000` | Character threshold for inline `raw_output`; longer outputs switch to `subagent_translate` mode for full-content read-only subagent translation |
 | `DUO_ARCHIVE_DIR` | `~/.gemini/codex-duo/runs` | Global archive directory (zero Git pollution in workspaces) |
 
 ---

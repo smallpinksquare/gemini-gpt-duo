@@ -54,30 +54,70 @@ function normalizeCommandSignature(cmd) {
     .slice(0, 96);
 }
 
+export function extractMarkdownOutline(rawText) {
+  if (!rawText) {
+    return { line_count: 0, headings: [], code_blocks: 0, math_blocks: 0 };
+  }
+  const lines = String(rawText).split(/\r?\n/);
+  const headings = [];
+  let inCodeFence = false;
+  let codeBlocks = 0;
+  let mathBlocks = 0;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(`{3,}|~{3,})/.test(trimmed)) {
+      if (!inCodeFence) {
+        codeBlocks += 1;
+        inCodeFence = true;
+      } else {
+        inCodeFence = false;
+      }
+      continue;
+    }
+    if (inCodeFence) continue;
+
+    if (trimmed === "$$" || trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
+      mathBlocks += 1;
+    }
+    const h = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (h && headings.length < 24) {
+      headings.push(`${h[1]} ${h[2].trim().slice(0, 100)}`);
+    }
+  }
+
+  return {
+    line_count: lines.length,
+    headings,
+    code_blocks: codeBlocks,
+    math_blocks: Math.ceil(mathBlocks / 2),
+  };
+}
+
 export function composeThinkPrompt(userPrompt, domain) {
   const noDetourRule =
-    "【执行效率铁律】你是后台深度推演引擎：请直接针对下文提供的问题、公式与指定文件开展分析。不要去读取 `~/.agents/skills/` 或 `~/.codex/skills/` 下的通用技能说明（如 pdf/zotero/experiment-log 等），也不要重复检索下文中已经给出的材料。";
+    "【执行效率说明】请直接针对下文提供的问题、公式与指定文件开展分析。不要读取 `~/.agents/skills/` 或 `~/.codex/skills/` 下的通用技能文档（如 pdf/zotero/experiment-log 等），也不要重复检索下文中已经给出的材料。";
   let skeletonHint = "";
   if (domain === "math_theory") {
     skeletonHint = [
       "---",
       noDetourRule,
-      "[输出结构约定（仅用于下游无损整理，不限制你的推导方式）]",
-      "请给出完整、严谨的推导与结论，显式写出：核心结论、符号定义与全部前提假设、完整推导步骤、适用边界条件，以及可能的特例或反例。",
+      "[输出说明（不限制你的正常数学推导方式）]",
+      "请给出完整、严谨的数学推导与结论，明确写出核心结论、符号定义与全部前提假设、完整推导步骤、适用边界条件，以及可能的特例或反例。",
     ].join("\n");
   } else if (domain === "engineering_design") {
     skeletonHint = [
       "---",
       noDetourRule,
-      "[输出结构约定（仅用于下游无损整理，不限制你的方案设计）]",
-      "请给出清晰完整的设计方案，包含：核心设计结论、具体架构/模块方案、关键权衡（tradeoffs）、引入各组件的必要性说明、以及边界条件与潜在风险。",
+      "[面向 AI 审阅的高信息密度输出说明]",
+      "这份回复直接交由上游 AI 完整消化和验收，不需要照顾人类读者的阅读节奏。请放开信息带宽，尽量提供高信息密度的技术内容：充分写出核心设计结论、模块与接口细节、备选方案对比与取舍依据、引入各组件的必要性、具体文件路径与行号引用、边界条件及潜在风险。不要重复用户已经提供的背景，不要写客套开场白、泛泛的总结套话或空洞的免责声明。",
     ].join("\n");
   } else {
     skeletonHint = [
       "---",
       noDetourRule,
-      "[输出结构约定（仅用于下游无损整理）]",
-      "请给出深入完整的分析，显式区分：核心结论、完整论证过程、前提与适用边界、以及不确定项或潜在风险。",
+      "[面向 AI 审阅的高信息密度输出说明]",
+      "这份回复直接交由上游 AI 完整消化，请保持高信息密度，充分展开核心结论、完整论证链条、关键证据、前提与适用边界、不确定项以及潜在风险；省略背景复述、客套话和无实际信息的总结套话。",
     ].join("\n");
   }
   return `${userPrompt.trim()}\n\n${skeletonHint}\n`;
@@ -92,7 +132,7 @@ export function composeCodePrompt(task, scopeHint, verificationHint) {
     parts.push(`\n[验证要求]\n${verificationHint.trim()}`);
   }
   parts.push(
-    "\n[执行效率与交付说明]\n1. 请直接针对上述目标文件和要求开展编码与验证，不要去读取 `~/.agents/skills/` 或 `~/.codex/skills/` 下的通用技能文档，不做无关目录的全盘扫描。\n2. 完成修改后请运行相关验证/测试；最终回复中请准确列出：实际修改的文件、核心变更原因、运行过的验证命令及真实输出、以及任何未覆盖的风险或限制。"
+    "\n[执行效率与面向 AI 的高密度交付说明]\n1. 请直接针对上述目标文件和要求开展编码与验证，不要读取 `~/.agents/skills/` 或 `~/.codex/skills/` 下的通用技能文档，不做无关目录的全盘扫描。\n2. 你的最终汇报直接交由上游 AI 审阅和验收，不需要写成面向人类读者的展示文章。请保持高信息密度：详尽说明实际修改的文件与关键行号、根因分析与设计取舍、边界条件与未覆盖风险、以及运行过的验证命令与真实输出；不要重复已有背景，也不要写客套话或泛泛的总结套话。"
   );
   return `${parts.join("\n")}\n`;
 }
@@ -464,19 +504,28 @@ export class CodexRunner {
     };
   }
 
-  _formatInlineOutput(rawText, rawMarkdownPath) {
-    const limit = this.config.maxInlineOutputChars;
-    if (!rawText || rawText.length <= limit) {
-      return { raw_output: rawText || "", raw_output_truncated: false };
+  _formatInlineOutput(rawText, rawMarkdownPath, diffPath = null) {
+    const text = rawText || "";
+    const rawChars = text.length;
+    const inlineThreshold = this.config.inlineOutputThresholdChars;
+
+    if (rawChars <= inlineThreshold) {
+      return {
+        delivery_mode: "inline",
+        raw_chars: rawChars,
+        raw_output: text,
+        raw_output_truncated: false,
+      };
     }
-    const headLen = Math.floor(limit * 0.7);
-    const tailLen = limit - headLen;
-    const preview = [
-      rawText.slice(0, headLen),
-      `\n\n... [中间省略 ${rawText.length - limit} 字符；完整无损原文已保存至 ${rawMarkdownPath}，请用 read_file 或 duo_manage(action="read_run") 读取完整内容] ...\n\n`,
-      rawText.slice(rawText.length - tailLen),
-    ].join("");
-    return { raw_output: preview, raw_output_truncated: true };
+
+    return {
+      delivery_mode: "subagent_translate",
+      raw_chars: rawChars,
+      raw_output: null,
+      raw_output_truncated: true,
+      output_outline: extractMarkdownOutline(text),
+      translation_note: `Output length (${rawChars} chars) exceeds inline threshold (${inlineThreshold}). Keep raw GPT prose out of the main conversation: invoke a read-only subagent (Model: "inherit") once to read ${rawMarkdownPath}${diffPath ? ` and ${diffPath}` : ""} and translate the full content into clean natural Chinese without dropping any details.`,
+    };
   }
 
   _finalizeJob(job, exitCode, signal) {
@@ -859,9 +908,10 @@ export class CodexRunner {
     }
 
     const telemetry = this.buildTelemetry(job, { deltaOnly: false });
-    const { raw_output, raw_output_truncated } = this._formatInlineOutput(
+    const outputDelivery = this._formatInlineOutput(
       job.rawBody,
-      job.paths.rawMarkdownPath
+      job.paths.rawMarkdownPath,
+      job.gitAudit?.diff_path || null
     );
 
     const payload = {
@@ -881,8 +931,16 @@ export class CodexRunner {
       usage: job.usage,
       callback_count: job.meta.callback_count || 0,
       intervention_count: job.meta.intervention_count || 0,
-      raw_output,
-      raw_output_truncated,
+      delivery_mode: outputDelivery.delivery_mode,
+      raw_chars: outputDelivery.raw_chars,
+      raw_output: outputDelivery.raw_output,
+      raw_output_truncated: outputDelivery.raw_output_truncated,
+      ...(outputDelivery.output_outline
+        ? { output_outline: outputDelivery.output_outline }
+        : {}),
+      ...(outputDelivery.translation_note
+        ? { translation_note: outputDelivery.translation_note }
+        : {}),
       raw_output_path: job.paths.rawMarkdownPath,
       events_path: job.paths.eventsPath,
       telemetry,

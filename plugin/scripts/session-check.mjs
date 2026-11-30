@@ -26,8 +26,15 @@ function isExecutable(p) {
   }
 }
 
+function isBundledChatGptCodexPath(p) {
+  if (!p) return false;
+  return /ChatGPT\.app\/Contents\/Resources\/codex-cli/i.test(String(p));
+}
+
 function findCodex() {
-  if (isExecutable(process.env.CODEX_BIN)) return process.env.CODEX_BIN;
+  const rawExplicit = String(process.env.CODEX_BIN ?? "").trim();
+  const isAuto = !rawExplicit || rawExplicit.toLowerCase() === "auto";
+  if (!isAuto && isExecutable(rawExplicit)) return rawExplicit;
 
   const pathKey =
     Object.keys(process.env).find((k) => k.toLowerCase() === "path") || "PATH";
@@ -39,7 +46,7 @@ function findCodex() {
   for (const dir of pathDirs) {
     for (const name of binNames) {
       const candidate = path.join(dir, name);
-      if (isExecutable(candidate)) return candidate;
+      if (!isBundledChatGptCodexPath(candidate) && isExecutable(candidate)) return candidate;
     }
   }
 
@@ -54,6 +61,7 @@ function findCodex() {
         path.join(home, ".bun", "bin", "codex.exe"),
         path.join(home, "scoop", "shims", "codex.exe"),
         path.join(home, "scoop", "shims", "codex.cmd"),
+        path.join(home, ".cargo", "bin", "codex.exe"),
         path.join(home, ".local", "bin", "codex.exe"),
         path.join(home, ".local", "bin", "codex.cmd"),
       ]
@@ -65,8 +73,8 @@ function findCodex() {
         path.join(home, ".npm-global", "bin", "codex"),
         path.join(home, ".volta", "bin", "codex"),
         path.join(home, ".bun", "bin", "codex"),
-        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+        path.join(home, ".pnpm-global", "bin", "codex"),
+        path.join(home, ".cargo", "bin", "codex"),
       ];
 
   if (!IS_WIN) {
@@ -94,7 +102,11 @@ const hasAuth =
 const issues = [];
 if (!foundCodex) {
   issues.push(
-    "未检测到可执行的 `codex` CLI（请安装 OpenAI Codex CLI 或设置 CODEX_BIN 后重新运行 install.sh / install.ps1）。"
+    "未检测到独立安装的 `codex` CLI（请通过 Homebrew 或 npm 安装 OpenAI Codex CLI，或设置 CODEX_BIN 后重新运行 install.sh / install.ps1）。"
+  );
+} else if (isBundledChatGptCodexPath(foundCodex)) {
+  issues.push(
+    "当前 CODEX_BIN 指向 ChatGPT 桌面端内置路径，桌面端更新可能导致失效，建议安装独立版 `codex` CLI 并将 CODEX_BIN 设为 `auto`。"
   );
 }
 if (!hasAuth) {

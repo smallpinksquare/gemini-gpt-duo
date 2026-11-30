@@ -40,6 +40,11 @@ function isExecutable(filePath) {
   }
 }
 
+export function isBundledChatGptCodexPath(filePath) {
+  if (!filePath) return false;
+  return /ChatGPT\.app\/Contents\/Resources\/codex-cli/i.test(String(filePath));
+}
+
 function getUnixCandidateCodexPaths() {
   const home = os.homedir();
   const list = [
@@ -51,8 +56,7 @@ function getUnixCandidateCodexPaths() {
     path.join(home, ".volta", "bin", "codex"),
     path.join(home, ".bun", "bin", "codex"),
     path.join(home, ".pnpm-global", "bin", "codex"),
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    path.join(home, ".cargo", "bin", "codex"),
   ];
   const nvmDir = path.join(home, ".nvm", "versions", "node");
   if (fs.existsSync(nvmDir)) {
@@ -88,11 +92,13 @@ function getWindowsCandidateCodexPaths(env = process.env) {
 }
 
 export function resolveCodexBin(env = process.env) {
-  if (env.CODEX_BIN && isExecutable(env.CODEX_BIN)) {
-    return env.CODEX_BIN;
+  const rawExplicit = String(env.CODEX_BIN ?? "").trim();
+  const isAuto = !rawExplicit || rawExplicit.toLowerCase() === "auto";
+  if (!isAuto && isExecutable(rawExplicit)) {
+    return rawExplicit;
   }
 
-  // Prefer user's active PATH first (cross-platform: macOS / Linux / Windows)
+  // Prefer standalone CLI on user's active PATH first (excluding ChatGPT.app bundled binary)
   const pathKey =
     Object.keys(env).find((k) => k.toLowerCase() === "path") || "PATH";
   const pathDirs = (env[pathKey] || "").split(path.delimiter).filter(Boolean);
@@ -103,7 +109,7 @@ export function resolveCodexBin(env = process.env) {
   for (const dir of pathDirs) {
     for (const name of binNames) {
       const candidate = path.join(dir, name);
-      if (isExecutable(candidate)) {
+      if (!isBundledChatGptCodexPath(candidate) && isExecutable(candidate)) {
         return candidate;
       }
     }
@@ -117,7 +123,7 @@ export function resolveCodexBin(env = process.env) {
       return candidate;
     }
   }
-  return env.CODEX_BIN || "codex";
+  return isAuto ? "codex" : rawExplicit;
 }
 
 /**
@@ -198,6 +204,12 @@ export function loadConfig(env = process.env) {
     stallWarnSecCmd: parsePositiveInt(env.DUO_STALL_WARN_SEC_CMD, 1800, 60, 14400),
     maxCallbackRounds: parsePositiveInt(env.DUO_MAX_CALLBACK_ROUNDS, 2, 1, 5),
     maxInterventions: parsePositiveInt(env.DUO_MAX_INTERVENTIONS, 2, 1, 5),
+    inlineOutputThresholdChars: parsePositiveInt(
+      env.DUO_INLINE_THRESHOLD_CHARS,
+      3000,
+      500,
+      200000
+    ),
     maxInlineOutputChars: parsePositiveInt(
       env.DUO_MAX_INLINE_OUTPUT_CHARS,
       40000,

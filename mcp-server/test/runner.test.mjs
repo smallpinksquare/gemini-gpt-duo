@@ -5,12 +5,19 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { CodexRunner } from "../src/codex-runner.mjs";
+import {
+  CodexRunner,
+  composeCodePrompt,
+  composeThinkPrompt,
+  extractMarkdownOutline,
+} from "../src/codex-runner.mjs";
 import {
   buildExecArgs,
   buildResumeArgs,
+  isBundledChatGptCodexPath,
   loadConfig,
   prepareCodexSpawn,
+  resolveCodexBin,
 } from "../src/config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -613,4 +620,101 @@ test("metrics.jsonl records exact GPT tokens, defect tags, feedback, and duo-ana
   assert.match(cliOut, /20,000/);
   assert.match(cliOut, /over_engineering/);
 });
+
+test("resolveCodexBin skips ChatGPT.app under auto mode while allowing explicit override", () => {
+  assert.equal(
+    isBundledChatGptCodexPath("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"),
+    true
+  );
+  assert.equal(isBundledChatGptCodexPath("/opt/homebrew/bin/codex"), false);
+
+  const tmp = makeTmpDir("duo-resolve-");
+  const fakeBundleDir = path.join(tmp, "ChatGPT.app", "Contents", "Resources", "codex-cli", "bin");
+  const fakeStandaloneDir = path.join(tmp, "standalone");
+  fs.mkdirSync(fakeBundleDir, { recursive: true });
+  fs.mkdirSync(fakeStandaloneDir, { recursive: true });
+
+  const binName = process.platform === "win32" ? "codex.cmd" : "codex";
+  const bundledBin = path.join(fakeBundleDir, binName);
+  const standaloneBin = path.join(fakeStandaloneDir, binName);
+  fs.writeFileSync(bundledBin, "#!/bin/sh\necho bundled\n", { mode: 0o755 });
+  fs.writeFileSync(standaloneBin, "#!/bin/sh\necho standalone\n", { mode: 0o755 });
+
+  // Under auto mode, bundled ChatGPT.app path in PATH is skipped in favor of standalone CLI
+  const resolvedAuto = resolveCodexBin({
+    CODEX_BIN: "auto",
+    PATH: [fakeBundleDir, fakeStandaloneDir].join(path.delimiter),
+  });
+  assert.equal(resolvedAuto, standaloneBin);
+
+  // Explicit CODEX_BIN override still works if user consciously sets it
+  const resolvedExplicit = resolveCodexBin({
+    CODEX_BIN: bundledBin,
+    PATH: fakeStandaloneDir,
+  });
+  assert.equal(resolvedExplicit, bundledBin);
+});
+
+test("long outputs switch to subagent_translate with local outline, and L2/L3 use high-density AI prompts while L1 stays normal", async () => {
+  const mathPrompt = composeThinkPrompt("证明大数定律", "math_theory");
+  assert.doesNotMatch(mathPrompt, /面向 AI 审阅的高信息密度输出说明/);
+  assert.match(mathPrompt, /正常数学推导方式/);
+
+  const designPrompt = composeThinkPrompt("设计缓存层", "engineering_design");
+  assert.match(designPrompt, /面向 AI 审阅的高信息密度输出说明/);
+  assert.match(designPrompt, /放开信息带宽/);
+
+  const codePrompt = composeCodePrompt("修复并发竞争", "src/", "npm test");
+  assert.match(codePrompt, /高信息密度/);
+
+  const outline = extractMarkdownOutline(
+    "# 总览\n## 模块拆解\n```js\n# not a heading\n```\n$$\nx^2 + y^2 = z^2\n$$\n### 风险与边界\n"
+  );
+  assert.deepEqual(outline.headings, ["# 总览", "## 模块拆解", "### 风险与边界"]);
+  assert.equal(outline.code_blocks, 1);
+  assert.equal(outline.math_blocks, 1);
+
+  const tmp = makeTmpDir("duo-long-");
+  const archiveDir = path.join(tmp, "runs");
+  const mockBin = writeMockCodexScript(
+    tmp,
+    `
+    import fs from "node:fs";
+    const args = process.argv.slice(2);
+    const outIdx = args.indexOf("-o");
+    const outFile = outIdx >= 0 ? args[outIdx + 1] : null;
+    console.log(JSON.stringify({ type: "thread.started", thread_id: "thread-long-001" }));
+    console.log(JSON.stringify({ type: "turn.started" }));
+    const body = "# 方案结论\\n\\n## 详细推理\\n" + "这是一个包含完整技术细节的段落。".repeat(260) + "\\n\\n## 边界条件\\n存在并发限制。";
+    if (outFile) fs.writeFileSync(outFile, body, "utf8");
+    console.log(JSON.stringify({ type: "item.completed", item: { id: "m1", type: "agent_message", text: body } }));
+    console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 500, output_tokens: 1800 } }));
+    `
+  );
+
+  const cfg = loadConfig({
+    CODEX_BIN: mockBin,
+    DUO_ARCHIVE_DIR: archiveDir,
+    DUO_INLINE_THRESHOLD_CHARS: "3000",
+  });
+  const runner = new CodexRunner(cfg);
+  const res = await runner.startThink({
+    prompt: "设计高吞吐流水线",
+    domain: "engineering_design",
+    cwd: tmp,
+    waitSec: 10,
+  });
+
+  assert.equal(res.status, "completed");
+  assert.equal(res.delivery_mode, "subagent_translate");
+  assert.equal(res.raw_output, null);
+  assert.equal(res.raw_output_truncated, true);
+  assert.ok(res.raw_chars > 3000);
+  assert.deepEqual(res.output_outline.headings, ["# 方案结论", "## 详细推理", "## 边界条件"]);
+  assert.match(res.translation_note, /Model: "inherit"/);
+  assert.ok(fs.existsSync(res.raw_output_path));
+  const archived = fs.readFileSync(res.raw_output_path, "utf8");
+  assert.match(archived, /存在并发限制/);
+});
+
 
