@@ -172,9 +172,11 @@ Just talk naturally—Gemini automatically classifies each turn into `L0 / L1 / 
 | Phrase (CN / EN) | Behavior |
 | :--- | :--- |
 | `直接答` / `Gemini 来` / `Answer directly` | Force **L0** (Gemini only, skip Codex) |
-| `让 GPT 想` / `深度思考` / `Ask GPT to think` | Force **L1 / L2** (read-only deep reasoning + fidelity rewrite) |
+| `让 GPT 想` / `深度思考` / `Ask GPT to think` | Force **L1 / L2** (read-only deep reasoning + natural synthesis) |
 | `给 Codex 写` / `Delegate to Codex` | Force **L3** (workspace-write implementation + Git diff audit) |
-| `不要指导` / `Skip callback` | Skip post-hoc callback review; deliver fidelity rewrite directly |
+| `用模式 A` / `仅消化隔离` / `Use Mode A` | Use **Mode A (`digest_only`)**: main agent manages Codex; subagent digests long outputs into validated JSON |
+| `用模式 B` / `全流程隔离` / `Use Mode B` | Use **Mode B (`full_proxy`)**: isolated subagent runs the full Codex lifecycle and returns only validated JSON |
+| `不要指导` / `Skip callback` | Skip post-hoc callback review; deliver first-round synthesis directly |
 | `看 GPT 原文` / `Show raw GPT output` | Read/display the archived `raw-rN.md` |
 | `分析运行数据` / `Analyze Duo metrics` | Run `duo_manage(action="analytics")` and propose targeted improvements |
 | `记一下：...` / `Record feedback: ...` | Log user feedback via `duo_manage(action="record_feedback")` |
@@ -210,7 +212,8 @@ Edit `env` inside `~/.gemini/config/plugins/gemini-gpt-duo/mcp_config.json` to c
 | `DUO_MAX_RUNTIME_SEC` | `14400` | Hard runtime ceiling (default 4h for long research jobs; max 12h) |
 | `DUO_STALL_WARN_SEC_CMD` | `1800` | Quiet tolerance while a single shell command is actively running (30m) |
 | `DUO_STALL_WARN_SEC_THINK` | `360` | Quiet tolerance during pure reasoning phase (6m) |
-| `DUO_INLINE_THRESHOLD_CHARS` | `3000` | Character threshold for inline `raw_output`; longer outputs switch to `subagent_translate` mode for full-content read-only subagent translation |
+| `DUO_ISOLATION_MODE` | `digest_only` | Isolation mode: `digest_only` (Mode A, digest-stage isolation) or `full_proxy` (Mode B, full-lifecycle subagent isolation) |
+| `DUO_INLINE_THRESHOLD_CHARS` | `800` | Character threshold for inline `raw_output`; longer outputs omit raw text/headings from main chat and switch to `subagent_digest` v2.1 JSON compilation (`0` enforces isolation on every run) |
 | `DUO_ARCHIVE_DIR` | `~/.gemini/codex-duo/runs` | Global archive directory (zero Git pollution in workspaces) |
 
 ---
@@ -229,6 +232,7 @@ gemini-gpt-duo/
 │   │   ├── server.mjs            # MCP entry: 6 orthogonal tools (duo_think/code/wait/intervene/followup/manage)
 │   │   ├── mcp-stdio.mjs         # Zero-dependency JSON-RPC 2.0 MCP Stdio server
 │   │   ├── codex-runner.mjs      # Process runner, live JSONL telemetry, early-wake & intervention
+│   │   ├── digest-schema.mjs     # Lossless v2.1 structured digest schema & zero-cost leakage validator
 │   │   ├── analytics.mjs         # Zero-token local diagnostics & flaw analytics engine
 │   │   ├── archive.mjs           # Verbatim Markdown archiving, active.json & metrics JSONL
 │   │   ├── git-audit.mjs         # Single-writer repo lock & pre/post Git diff auditing

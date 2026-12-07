@@ -173,9 +173,11 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | 口令 | 效果 |
 | :--- | :--- |
 | `直接答` / `Gemini 来` | 强制走 **L0**，跳过 Codex，Gemini 直接回复 |
-| `让 GPT 想` / `深度思考` | 强制走 **L1 / L2**，调用只读满血 GPT 深思并保真转译 |
-| `给 Codex 写` | 强制走 **L3**，委派给 Codex 落盘写代码并看 Diff 验收 |
-| `不要指导` / `原样转译` | 跳过事后 Callback 审视，直接转译首版输出 |
+| `让 GPT 想` / `深度思考` | 强制走 **L1 / L2**，调用只读满血 GPT 深思并整理为自然表达 |
+| `给 Codex 写` | 强制走 **L3**，委派给 Codex 编写代码并结合 Diff 验收 |
+| `用模式 A` / `仅消化隔离` | 切换为 **模式 A（`digest_only`）**：主对话负责调度，长输出由子代理核查并结构化为 JSON |
+| `用模式 B` / `全流程隔离` | 切换为 **模式 B（`full_proxy`）**：调用、等待、核查、追问全在隔离代理内完成，主对话只接收纯 JSON |
+| `不要指导` / `原样转译` | 跳过事后 Callback 审视，直接整理首版输出 |
 | `看 GPT 原文` | 调出对应运行的完整 `raw-rN.md` 原文 |
 | `分析运行数据` / `看看模型弊病` | 调用 `duo_manage(action="analytics")` 生成体检与改进方案 |
 | `记一下：这次 GPT 过度设计了` | 调用 `duo_manage(action="record_feedback")` 记录人工归因反馈 |
@@ -211,7 +213,8 @@ duo-analyze --json     # 输出完整结构化 JSON
 | `DUO_MAX_RUNTIME_SEC` | `14400` | 单轮硬超时上限（默认 4 小时，适配长科研实验，最高可配 12 小时） |
 | `DUO_STALL_WARN_SEC_CMD` | `1800` | 运行单条长 Shell 命令时的静默容忍阈值（默认 30 分钟） |
 | `DUO_STALL_WARN_SEC_THINK` | `360` | 纯深度思考期无事件告警阈值（默认 6 分钟） |
-| `DUO_INLINE_THRESHOLD_CHARS` | `3000` | 短输出内联阈值（字符）；超过该长度时不直接将原文注入主对话，而是切换为同模型只读子代理完整转译 |
+| `DUO_ISOLATION_MODE` | `digest_only` | 上下文隔离模式：`digest_only`（模式 A，仅长输出消化与结构化）或 `full_proxy`（模式 B，全流程代理隔离） |
+| `DUO_INLINE_THRESHOLD_CHARS` | `800` | 短输出直读阈值（字符）；超过该长度时不直接将原文与标题注入主对话，而是由只读子代理查证并编译为校验后的 v2.1 JSON（设为 `0` 可全部走结构化） |
 | `DUO_ARCHIVE_DIR` | `~/.gemini/codex-duo/runs` | GPT 原文与 Diff 全局留档目录（零污染 Git 仓库） |
 
 ---
@@ -230,6 +233,7 @@ gemini-gpt-duo/
 │   │   ├── server.mjs            # MCP 入口：注册 6 个正交工具 (duo_think/code/wait/intervene/followup/manage)
 │   │   ├── mcp-stdio.mjs         # 零依赖 JSON-RPC 2.0 MCP Stdio 传输层
 │   │   ├── codex-runner.mjs      # Codex 进程管理、JSONL 实时巡检、早停唤醒与中途纠偏
+│   │   ├── digest-schema.mjs     # v2.1 无损结构化摘要 Schema 与本地零成本防泄漏校验器
 │   │   ├── analytics.mjs         # 本地零 Token 运行体检与弊病诊断引擎
 │   │   ├── archive.mjs           # 原文归档、active.json 与 JSONL 指标持久化
 │   │   ├── git-audit.mjs         # 单写者目录锁与执行前后 Git Diff 审计

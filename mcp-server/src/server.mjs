@@ -4,6 +4,11 @@ import { analyzeDuoHistory } from "./analytics.mjs";
 import { appendJsonl, listRecentRuns, loadRunMeta } from "./archive.mjs";
 import { CodexRunner } from "./codex-runner.mjs";
 import {
+  getDigestSchemaSpec,
+  VALID_DIGEST_DOMAINS,
+  validateDigestPayload,
+} from "./digest-schema.mjs";
+import {
   loadConfig,
   VALID_DEFECT_TAGS,
   VALID_DOMAINS,
@@ -272,9 +277,10 @@ server.registerTool(
         },
         purpose: {
           type: "string",
-          enum: ["callback_guidance", "user_followup"],
+          enum: ["callback_guidance", "user_followup", "clarification"],
           default: "user_followup",
-          description: "Whether this is a Gemini post-hoc callback or a user follow-up.",
+          description:
+            "Whether this is a post-hoc engineering callback, a user follow-up, or an internal subagent clarification question.",
         },
         defect_tags: {
           type: "array",
@@ -312,8 +318,11 @@ server.registerTool(
   async (args, ctx) => {
     const runId = requireNonEmptyString(args.run_id, "run_id");
     const message = requireNonEmptyString(args.message, "message");
-    const purpose =
-      args.purpose === "callback_guidance" ? "callback_guidance" : "user_followup";
+    const purpose = ["callback_guidance", "user_followup", "clarification"].includes(
+      args.purpose
+    )
+      ? args.purpose
+      : "user_followup";
     const defectTags = Array.isArray(args.defect_tags)
       ? args.defect_tags.filter((t) => VALID_DEFECT_TAGS.includes(t))
       : [];
@@ -354,8 +363,19 @@ server.registerTool(
             "health",
             "analytics",
             "record_feedback",
+            "get_digest_schema",
+            "validate_digest",
           ],
           description: "Management action to perform.",
+        },
+        domain: {
+          type: "string",
+          enum: VALID_DIGEST_DOMAINS,
+          description: "Target domain for get_digest_schema.",
+        },
+        digest: {
+          description:
+            "v2.1 digest JSON object or JSON string to validate with validate_digest.",
         },
         job_id: {
           type: "string",
@@ -414,12 +434,30 @@ server.registerTool(
         disable_fast: config.disableFast,
         ignore_user_config: config.ignoreUserConfig,
         reasoning_summary: config.reasoningSummary,
+        isolation_mode: config.isolationMode,
+        inline_threshold_chars: config.inlineOutputThresholdChars,
         archive_dir: config.archiveDir,
         active_file: config.activePointerPath,
         metrics_file: config.metricsPath,
         feedback_file: config.feedbackPath,
         sync_wait_sec: config.defaultSyncWaitSec,
       });
+    }
+
+    if (args.action === "get_digest_schema") {
+      return toToolResponse(
+        getDigestSchemaSpec(args.domain || "engineering_design")
+      );
+    }
+
+    if (args.action === "validate_digest") {
+      if (args.digest === undefined || args.digest === null) {
+        return toToolResponse(
+          { status: "error", error: "validate_digest requires a digest payload." },
+          true
+        );
+      }
+      return toToolResponse(validateDigestPayload(args.digest));
     }
 
     if (args.action === "analytics") {

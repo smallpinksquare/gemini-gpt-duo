@@ -54,6 +54,67 @@ function normalizeCommandSignature(cmd) {
     .slice(0, 96);
 }
 
+export function extractOutputStats(rawText) {
+  if (!rawText) {
+    return {
+      line_count: 0,
+      heading_count: 0,
+      code_blocks: 0,
+      math_blocks: 0,
+      table_blocks: 0,
+    };
+  }
+  const lines = String(rawText).split(/\r?\n/);
+  let headingCount = 0;
+  let inCodeFence = false;
+  let codeBlocks = 0;
+  let mathBlocks = 0;
+  let tableBlocks = 0;
+  let inTable = false;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (/^(`{3,}|~{3,})/.test(trimmed)) {
+      inTable = false;
+      if (!inCodeFence) {
+        codeBlocks += 1;
+        inCodeFence = true;
+      } else {
+        inCodeFence = false;
+      }
+      continue;
+    }
+    if (inCodeFence) continue;
+
+    if (trimmed === "$$" || trimmed.startsWith("$$") || trimmed.startsWith("\\[")) {
+      mathBlocks += 1;
+    }
+    if (/^(#{1,6})\s+\S/.test(trimmed)) {
+      headingCount += 1;
+    }
+    if (
+      /^\|[^\n]+\|$/.test(trimmed) &&
+      i + 1 < lines.length &&
+      /^\|\s*:?-{3,}/.test(lines[i + 1].trim())
+    ) {
+      if (!inTable) {
+        tableBlocks += 1;
+        inTable = true;
+      }
+    } else if (!trimmed.startsWith("|")) {
+      inTable = false;
+    }
+  }
+
+  return {
+    line_count: lines.length,
+    heading_count: headingCount,
+    code_blocks: codeBlocks,
+    math_blocks: Math.ceil(mathBlocks / 2),
+    table_blocks: tableBlocks,
+  };
+}
+
 export function extractMarkdownOutline(rawText) {
   if (!rawText) {
     return { line_count: 0, headings: [], code_blocks: 0, math_blocks: 0 };
@@ -504,7 +565,7 @@ export class CodexRunner {
     };
   }
 
-  _formatInlineOutput(rawText, rawMarkdownPath, diffPath = null) {
+  _formatInlineOutput(rawText, rawMarkdownPath, diffPath = null, domain = "general_deep") {
     const text = rawText || "";
     const rawChars = text.length;
     const inlineThreshold = this.config.inlineOutputThresholdChars;
@@ -519,12 +580,12 @@ export class CodexRunner {
     }
 
     return {
-      delivery_mode: "subagent_translate",
+      delivery_mode: "subagent_digest",
       raw_chars: rawChars,
       raw_output: null,
       raw_output_truncated: true,
-      output_outline: extractMarkdownOutline(text),
-      translation_note: `Output length (${rawChars} chars) exceeds inline threshold (${inlineThreshold}). Keep raw GPT prose out of the main conversation: invoke a read-only subagent (Model: "inherit") once to read ${rawMarkdownPath}${diffPath ? ` and ${diffPath}` : ""} and translate the full content into clean natural Chinese without dropping any details.`,
+      output_stats: extractOutputStats(text),
+      digest_note: `Output (${rawChars} chars) exceeds inline threshold (${inlineThreshold}). Do NOT read raw_output_path directly into the main conversation. Invoke the duo-digest subagent (Model: "inherit", EnableMCPTools: true, EnableWriteTools: false) to read ${rawMarkdownPath}${diffPath ? ` and ${diffPath}` : ""}, verify unclear points via codebase inspection or duo_followup(purpose="clarification"), validate via duo_manage(action="validate_digest"), and return ONLY the validated v2.1 JSON object (domain="${domain}").`,
     };
   }
 
@@ -911,7 +972,8 @@ export class CodexRunner {
     const outputDelivery = this._formatInlineOutput(
       job.rawBody,
       job.paths.rawMarkdownPath,
-      job.gitAudit?.diff_path || null
+      job.gitAudit?.diff_path || null,
+      job.meta.domain
     );
 
     const payload = {
@@ -935,11 +997,11 @@ export class CodexRunner {
       raw_chars: outputDelivery.raw_chars,
       raw_output: outputDelivery.raw_output,
       raw_output_truncated: outputDelivery.raw_output_truncated,
-      ...(outputDelivery.output_outline
-        ? { output_outline: outputDelivery.output_outline }
+      ...(outputDelivery.output_stats
+        ? { output_stats: outputDelivery.output_stats }
         : {}),
-      ...(outputDelivery.translation_note
-        ? { translation_note: outputDelivery.translation_note }
+      ...(outputDelivery.digest_note
+        ? { digest_note: outputDelivery.digest_note }
         : {}),
       raw_output_path: job.paths.rawMarkdownPath,
       events_path: job.paths.eventsPath,

@@ -171,7 +171,8 @@ const mcpCfg = {
         DUO_SYNC_WAIT_SEC: "120",
         DUO_MAX_RUNTIME_SEC: "14400",
         DUO_STALL_WARN_SEC_CMD: "1800",
-        DUO_INLINE_THRESHOLD_CHARS: "3000"
+        DUO_ISOLATION_MODE: "digest_only",
+        DUO_INLINE_THRESHOLD_CHARS: "800"
       }
     }
   }

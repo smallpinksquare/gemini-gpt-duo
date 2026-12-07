@@ -10,7 +10,12 @@ import {
   composeCodePrompt,
   composeThinkPrompt,
   extractMarkdownOutline,
+  extractOutputStats,
 } from "../src/codex-runner.mjs";
+import {
+  getDigestSchemaSpec,
+  validateDigestPayload,
+} from "../src/digest-schema.mjs";
 import {
   buildExecArgs,
   buildResumeArgs,
@@ -361,6 +366,28 @@ test("MCP stdio server handshake, tools/list, and health tool work end-to-end", 
   assert.equal(healthPayload.default_effort, "xhigh");
   assert.equal(healthPayload.disable_fast, true);
   assert.equal(healthPayload.ignore_user_config, true);
+  assert.equal(healthPayload.isolation_mode, "digest_only");
+  assert.equal(healthPayload.inline_threshold_chars, 800);
+
+  const schemaRes = await rpc(4, "tools/call", {
+    name: "duo_manage",
+    arguments: { action: "get_digest_schema", domain: "engineering_code" },
+  });
+  const schemaPayload = JSON.parse(schemaRes.result.content[0].text);
+  assert.equal(schemaPayload.schema_version, "2.1");
+  assert.equal(schemaPayload.domain, "engineering_code");
+  assert.ok(Array.isArray(schemaPayload.template.core_content.artifacts));
+
+  const badValidateRes = await rpc(5, "tools/call", {
+    name: "duo_manage",
+    arguments: {
+      action: "validate_digest",
+      digest: { schema_version: "2.1", domain: "math_theory" },
+    },
+  });
+  const badValidatePayload = JSON.parse(badValidateRes.result.content[0].text);
+  assert.equal(badValidatePayload.valid, false);
+  assert.ok(badValidatePayload.violations.length > 0);
 
   child.stdin.end();
   child.kill("SIGTERM");
@@ -659,7 +686,7 @@ test("resolveCodexBin skips ChatGPT.app under auto mode while allowing explicit 
   assert.equal(resolvedExplicit, bundledBin);
 });
 
-test("long outputs switch to subagent_translate with local outline, and L2/L3 use high-density AI prompts while L1 stays normal", async () => {
+test("long outputs switch to subagent_digest with numeric stats only (threshold 800), and L2/L3 use high-density AI prompts while L1 stays normal", async () => {
   const mathPrompt = composeThinkPrompt("证明大数定律", "math_theory");
   assert.doesNotMatch(mathPrompt, /面向 AI 审阅的高信息密度输出说明/);
   assert.match(mathPrompt, /正常数学推导方式/);
@@ -671,12 +698,15 @@ test("long outputs switch to subagent_translate with local outline, and L2/L3 us
   const codePrompt = composeCodePrompt("修复并发竞争", "src/", "npm test");
   assert.match(codePrompt, /高信息密度/);
 
-  const outline = extractMarkdownOutline(
-    "# 总览\n## 模块拆解\n```js\n# not a heading\n```\n$$\nx^2 + y^2 = z^2\n$$\n### 风险与边界\n"
-  );
+  const sampleMd =
+    "# 总览\n## 模块拆解\n```js\n# not a heading\n```\n$$\nx^2 + y^2 = z^2\n$$\n| A | B |\n|---|---|\n| 1 | 2 |\n### 风险与边界\n";
+  const outline = extractMarkdownOutline(sampleMd);
   assert.deepEqual(outline.headings, ["# 总览", "## 模块拆解", "### 风险与边界"]);
-  assert.equal(outline.code_blocks, 1);
-  assert.equal(outline.math_blocks, 1);
+  const stats = extractOutputStats(sampleMd);
+  assert.equal(stats.heading_count, 3);
+  assert.equal(stats.code_blocks, 1);
+  assert.equal(stats.math_blocks, 1);
+  assert.equal(stats.table_blocks, 1);
 
   const tmp = makeTmpDir("duo-long-");
   const archiveDir = path.join(tmp, "runs");
@@ -689,18 +719,21 @@ test("long outputs switch to subagent_translate with local outline, and L2/L3 us
     const outFile = outIdx >= 0 ? args[outIdx + 1] : null;
     console.log(JSON.stringify({ type: "thread.started", thread_id: "thread-long-001" }));
     console.log(JSON.stringify({ type: "turn.started" }));
-    const body = "# 方案结论\\n\\n## 详细推理\\n" + "这是一个包含完整技术细节的段落。".repeat(260) + "\\n\\n## 边界条件\\n存在并发限制。";
+    const body = "# 方案结论\\n\\n## 详细推理\\n" + "这是一个包含完整技术细节的段落。".repeat(80) + "\\n\\n## 边界条件\\n存在并发限制。";
     if (outFile) fs.writeFileSync(outFile, body, "utf8");
     console.log(JSON.stringify({ type: "item.completed", item: { id: "m1", type: "agent_message", text: body } }));
     console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 500, output_tokens: 1800 } }));
     `
   );
 
+  // Uses default 800-char threshold
   const cfg = loadConfig({
     CODEX_BIN: mockBin,
     DUO_ARCHIVE_DIR: archiveDir,
-    DUO_INLINE_THRESHOLD_CHARS: "3000",
   });
+  assert.equal(cfg.inlineOutputThresholdChars, 800);
+  assert.equal(cfg.isolationMode, "digest_only");
+
   const runner = new CodexRunner(cfg);
   const res = await runner.startThink({
     prompt: "设计高吞吐流水线",
@@ -710,15 +743,176 @@ test("long outputs switch to subagent_translate with local outline, and L2/L3 us
   });
 
   assert.equal(res.status, "completed");
-  assert.equal(res.delivery_mode, "subagent_translate");
+  assert.equal(res.delivery_mode, "subagent_digest");
   assert.equal(res.raw_output, null);
   assert.equal(res.raw_output_truncated, true);
-  assert.ok(res.raw_chars > 3000);
-  assert.deepEqual(res.output_outline.headings, ["# 方案结论", "## 详细推理", "## 边界条件"]);
-  assert.match(res.translation_note, /Model: "inherit"/);
+  assert.ok(res.raw_chars > 800);
+  assert.equal(res.output_outline, undefined);
+  assert.equal(res.output_stats.heading_count, 3);
+  assert.match(res.digest_note, /duo-digest/);
+  assert.match(res.digest_note, /validate_digest/);
   assert.ok(fs.existsSync(res.raw_output_path));
   const archived = fs.readFileSync(res.raw_output_path, "utf8");
   assert.match(archived, /存在并发限制/);
 });
+
+test("loadConfig supports 0-char threshold and full_proxy mode, and clarification followup does not bump callback_count", async () => {
+  const proxyCfg = loadConfig({
+    CODEX_BIN: process.execPath,
+    DUO_ISOLATION_MODE: "full_proxy",
+    DUO_INLINE_THRESHOLD_CHARS: "0",
+  });
+  assert.equal(proxyCfg.isolationMode, "full_proxy");
+  assert.equal(proxyCfg.inlineOutputThresholdChars, 0);
+
+  const tmp = makeTmpDir("duo-clarify-");
+  const archiveDir = path.join(tmp, "runs");
+  const mockBin = writeMockCodexScript(
+    tmp,
+    `
+    import fs from "node:fs";
+    const args = process.argv.slice(2);
+    const outIdx = args.indexOf("-o");
+    const outFile = outIdx >= 0 ? args[outIdx + 1] : null;
+    const isResume = args[1] === "resume";
+    console.log(JSON.stringify({ type: "thread.started", thread_id: "thread-clarify-001" }));
+    console.log(JSON.stringify({ type: "turn.started" }));
+    const body = isResume ? "Clarified." : "Short ok.";
+    if (outFile) fs.writeFileSync(outFile, body, "utf8");
+    console.log(JSON.stringify({ type: "item.completed", item: { id: "m1", type: "agent_message", text: body } }));
+    console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } }));
+    `
+  );
+
+  const runner = new CodexRunner(
+    loadConfig({
+      CODEX_BIN: mockBin,
+      DUO_ARCHIVE_DIR: archiveDir,
+      DUO_INLINE_THRESHOLD_CHARS: "0",
+    })
+  );
+  const r1 = await runner.startThink({
+    prompt: "Check tiny prompt",
+    domain: "engineering_design",
+    cwd: tmp,
+    waitSec: 10,
+  });
+  assert.equal(r1.delivery_mode, "subagent_digest");
+  assert.equal(r1.callback_count, 0);
+
+  const c1 = await runner.followupRun({
+    runId: r1.run_id,
+    message: "Please clarify edge case X",
+    purpose: "clarification",
+    waitSec: 10,
+  });
+  assert.equal(c1.status, "completed");
+  assert.equal(c1.trigger, "clarification");
+  assert.equal(c1.callback_count, 0);
+});
+
+test("digest-schema v2.1 validates clean L1/L2/L3 digests, blocks style leaks, and emits raw-coverage warnings", () => {
+  const tmp = makeTmpDir("duo-schema-");
+  const rawFile = path.join(tmp, "raw-r1.md");
+  const diffFile = path.join(tmp, "diff-r1.patch");
+  fs.writeFileSync(
+    rawFile,
+    "# Header\n\n---\n\n$$\nx^2 + y^2 = z^2\n$$\n\n| ColA | ColB |\n|---|---|\n| 1 | 2 |\n",
+    "utf8"
+  );
+  fs.writeFileSync(diffFile, "diff --git a/a.js b/a.js\n+console.log(1);\n", "utf8");
+
+  const mathSpec = getDigestSchemaSpec("math_theory");
+  assert.equal(mathSpec.schema_version, "2.1");
+
+  const validCodeDigest = {
+    schema_version: "2.1",
+    domain: "engineering_code",
+    run_meta: {
+      run_id: "r-code-1",
+      raw_output_path: rawFile,
+      diff_path: diffFile,
+    },
+    direct_answers: [
+      { topic_or_question: "是否通过验证", answer: "两项单元测试全部通过。", confidence: "high" },
+    ],
+    definitions_and_premises: [],
+    core_content: {
+      root_cause_or_objective: "修复边界条件下的空指针异常。",
+      file_changes: [
+        {
+          file: "a.js",
+          change_type: "modify",
+          lines_or_symbols: "L10-L15",
+          what_changed: "补充空值检查。",
+          why: "避免未初始化输入抛出异常。",
+        },
+      ],
+      artifacts: [
+        {
+          path: "results/summary.csv",
+          kind: "results",
+          summary: "保存完整汇总指标。",
+          checksum_or_scale: "",
+        },
+      ],
+      verification: [
+        { command: "npm test", passed: true, summary: "全部测试通过。", key_output: "2 passing" },
+      ],
+      experiment_findings: [],
+      untested_or_followup_items: [],
+    },
+    tables: [{ title: "对照表", notes: "数值来源为本地运行。", columns: ["ColA", "ColB"], rows: [["1", "2"]] }],
+    referenced_files: [{ path: "a.js", lines: "L10", role: "目标修复文件" }],
+    boundaries_and_risks: [],
+    clarifications_resolved: [],
+    supplementary_facts: [],
+    audit: { needs_callback: false, triggered_rules: [], keep_parts: ["实现简洁"], defects: [] },
+  };
+  const okCode = validateDigestPayload(validCodeDigest);
+  assert.equal(okCode.valid, true);
+  assert.equal(okCode.violations.length, 0);
+  assert.equal(okCode.warnings.length, 0);
+
+  // Leakage & missing coverage check on math_theory
+  const leakyDigest = {
+    schema_version: "2.1",
+    domain: "math_theory",
+    run_meta: { run_id: "r-math-1", raw_output_path: rawFile },
+    direct_answers: [
+      {
+        topic_or_question: "Q1",
+        answer: "GPT指出结论如下：**核心要点：**这里做了落盘。\n# 标题\n- 项目一\n- 项目二",
+        confidence: "high",
+      },
+    ],
+    definitions_and_premises: [],
+    core_content: {
+      theorems_or_claims: [{ id: "T1", statement: "a".repeat(380), formula: "" }],
+      derivation_steps: [],
+      worked_examples_or_special_cases: [],
+      numerical_or_empirical_checks: [],
+    },
+    tables: [],
+    referenced_files: [],
+    boundaries_and_risks: [],
+    clarifications_resolved: [],
+    supplementary_facts: [],
+    audit: { needs_callback: false, triggered_rules: [], keep_parts: [], defects: [] },
+  };
+  const badRes = validateDigestPayload(leakyDigest);
+  assert.equal(badRes.valid, false);
+  const codes = new Set(badRes.violations.map((v) => v.code));
+  assert.ok(codes.has("markdown_heading_leak"));
+  assert.ok(codes.has("bold_colon_fragment_leak"));
+  assert.ok(codes.has("nested_list_leak"));
+  assert.ok(codes.has("third_person_meta_framing"));
+  assert.ok(codes.has("prose_blob_too_long"));
+  // Should warn on slang ('落盘'), missing table, missing verbatim formula, and JSON bloat
+  assert.ok(badRes.warnings.some((w) => w.includes("落盘")));
+  assert.ok(badRes.warnings.some((w) => w.includes("Markdown table")));
+  assert.ok(badRes.warnings.some((w) => w.includes("display equations")));
+});
+
 
 

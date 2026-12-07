@@ -4,6 +4,7 @@ import path from "node:path";
 
 export const VALID_EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"];
 export const VALID_DOMAINS = ["math_theory", "engineering_design", "general_deep"];
+export const VALID_ISOLATION_MODES = ["digest_only", "full_proxy"];
 export const VALID_DEFECT_TAGS = [
   "over_engineering",
   "missed_requirement",
@@ -204,10 +205,13 @@ export function loadConfig(env = process.env) {
     stallWarnSecCmd: parsePositiveInt(env.DUO_STALL_WARN_SEC_CMD, 1800, 60, 14400),
     maxCallbackRounds: parsePositiveInt(env.DUO_MAX_CALLBACK_ROUNDS, 2, 1, 5),
     maxInterventions: parsePositiveInt(env.DUO_MAX_INTERVENTIONS, 2, 1, 5),
+    isolationMode: VALID_ISOLATION_MODES.includes(env.DUO_ISOLATION_MODE)
+      ? env.DUO_ISOLATION_MODE
+      : "digest_only",
     inlineOutputThresholdChars: parsePositiveInt(
       env.DUO_INLINE_THRESHOLD_CHARS,
-      3000,
-      500,
+      800,
+      0,
       200000
     ),
     maxInlineOutputChars: parsePositiveInt(
