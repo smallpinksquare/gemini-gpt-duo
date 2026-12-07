@@ -25,9 +25,9 @@ Most multi-CLI bridges go the opposite way (Codex or Claude orchestrating Gemini
 | Scenario | Gemini Alone | GPT / Codex Alone | **Gemini × GPT Duo** |
 | :--- | :--- | :--- | :--- |
 | **Everyday Q&A & small edits** | Fast, direct, clear | Heavy startup latency, overkill | **L0 Direct**: Gemini handles it immediately with zero Codex overhead |
-| **Math proofs & formal theory** | Occasionally misses edge depth | Deep & rigorous, often dense/stiff | **L1 Deep Think + Fidelity Translation**: GPT derives freely (no meddling) → Gemini rewrites into clear prose while preserving every premise & edge case + links raw output |
-| **System & architecture design** | Clean and pragmatic | Thorough, prone to **over-engineering** | **L2 Post-hoc Callback**: Let GPT design first; **only send a surgical callback if real bloat/defects appear** (zero premature micromanagement) |
-| **Heavy coding & research repro** | Long chains can drift | Strong implementation, can stall on env/sandbox | **L3 Delegated Coding**: Gemini strips trivial chores & pre-checks env → Codex implements & tests → zero-token live watcher → Git diff audit |
+| **Math proofs & formal theory** | Occasionally misses edge depth | Deep & rigorous, often dense/stiff | **L1 Deep Think + Structured Isolation**: GPT derives freely (no meddling) → isolated subagent compiles lossless v2.1 JSON → Gemini delivers clear prose with all premises & edge cases + links raw output |
+| **System & architecture design** | Clean and pragmatic | Thorough, prone to **over-engineering** | **L2 Post-hoc Callback**: Let GPT design first; **send a targeted 3-part callback only if real bloat/defects appear** (zero premature micromanagement) |
+| **Heavy coding & research repro** | Long chains can drift | Strong implementation, can stall on env/sandbox | **L3 Delegated Coding**: Gemini strips trivial chores & documents env limits → Codex implements & tests → zero-token live watcher → Git diff audit |
 
 Rather than an on-demand skill you have to remember to invoke, **Gemini × GPT Duo** ships as an **always-on global Antigravity Plugin** with a single toggle in Antigravity Customizations.
 
@@ -43,19 +43,23 @@ Rather than an on-demand skill you have to remember to invoke, **Gemini × GPT D
   </picture>
 </p>
 
-### Four Key Design Pillars
+### Five Key Design Pillars
 
 1. **Domain-Gated Post-hoc Callback Governance**
    - **Zero Premature Micromanagement**: Round 1 passes facts, goals, env constraints, and explicit user requirements—never speculative architectural lecturing.
-   - **L1 Math / Formal Theory**: Content-level callbacks are **off by default**. Dense wording is Gemini's job to rewrite clearly, never a reason to bounce work back to GPT.
-   - **L2/L3 Engineering & Coding**: After inspecting GPT's plan and auto-captured `git diff`, Gemini triggers a structured 3-part surgical callback (*what to keep* + *exact defect with evidence* + *clear convergence target*) **only** when hitting one of 5 objective red lines (over-engineering, missed requirement/scope creep, constraint violation, severe structural flaw, or missing verification), capped at 2 rounds.
-2. **Zero-Token Event-Driven Monitoring + Instant Anomaly Early-Wake**
+   - **L1 Math / Formal Theory**: Content-level callbacks are **off by default**. Dense wording is handled via structured digestion and Gemini rewriting, never bounced back to GPT unless there is an objective error.
+   - **L2/L3 Engineering & Coding**: After inspecting GPT's plan and auto-captured `git diff`, Gemini triggers a structured 3-part callback (*what to keep* + *exact defect with evidence* + *clear convergence target*) **only** when hitting one of 5 objective red lines (over-engineering, missed requirement/scope creep, constraint violation, structural flaw, or missing verification), capped at 2 rounds.
+2. **Dual-Mode Structured Context Isolation (v2.1 Lossless JSON Barrier)**
+   - **800-Char Inline Split**: Outputs up to `800` chars return inline; anything longer withholds raw GPT prose and headings from the main conversation, returning only paths, numeric `output_stats`, and `git_audit`.
+   - **Mode A (`digest_only`, default)**: Main Gemini runs `duo_think`/`duo_code` and `duo_wait`, then invokes the read-only `duo-digest` subagent (`Model: "inherit"`) to read archives/Diffs, verify unclear codebase claims or send up to 2 internal `purpose="clarification"` follow-ups (without bumping `callback_count`), compile a lossless, zero-duplication, anti-fabrication v2.1 JSON, validate it via `duo_manage(action="validate_digest")`, and return pure JSON.
+   - **Mode B (`full_proxy`)**: The isolated `duo-bridge` subagent owns the full Codex lifecycle (`duo_think`/`duo_code` → `duo_wait` → verification & clarification → L2/L3 callback if triggered → v2.1 JSON validation), returning only a single validated JSON object to keep main-chat context completely clean. Switch anytime via `DUO_ISOLATION_MODE` or `Use Mode A` / `Use Mode B`.
+3. **Zero-Token Event-Driven Monitoring + Instant Anomaly Early-Wake**
    - The local Node MCP server tails `codex exec --json` in real time at **zero token cost**.
-   - While healthy, it sleeps quietly up to `120s` per wait slice (supporting up to **4-hour** scientific runs and **30-minute** single in-flight shell commands without false stall alerts). The millisecond Codex **finishes, hits 3 repeated command failures (`loop_warning`), errors fatally, or genuinely stalls**, the watcher immediately wakes Gemini for targeted `duo_intervene` course correction.
-3. **Pure-Terminal Live CLI Viewer: `duo-watch` (No Web UI Needed)**
+   - While healthy, it sleeps quietly up to `120s` per wait slice (supporting up to **4-hour** scientific runs and **30-minute** single in-flight shell commands without false stall alerts). The millisecond Codex **finishes, hits 3 repeated command failures (`loop_warning`), errors fatally, or genuinely stalls**, the watcher immediately wakes for targeted `duo_intervene` course correction.
+4. **Pure-Terminal Live CLI Viewer: `duo-watch` (No Web UI Needed)**
    - Keep a single terminal tab open running `duo-watch` (in Antigravity's integrated terminal or iTerm2). It automatically follows every background Codex job across workspaces, rendering reasoning summaries, commands + exit codes, file edits, and token usage live.
    - Press **`r`** after a turn finishes to drop straight into the **100% native `codex resume <thread_id>` TUI**.
-4. **Verbatim Archiving & Flaw Analytics: `duo-analyze`**
+5. **Verbatim Archiving & Flaw Analytics: `duo-analyze`**
    - Every round archives verbatim GPT output (`raw-rN.md`), full Git diff (`diff-rN.patch`), JSONL traces, exact official GPT token usage (input / cached / output / reasoning), callback defect tags, and time-waste/friction metrics into `~/.gemini/codex-duo/metrics.jsonl`.
 
 ---
@@ -145,7 +149,7 @@ Custom options:
 .\install.ps1 -Dev                                   # Dev mode (linked directly to repo)
 ```
 
-> **Self-contained install**: Both installers run unit tests, resolve absolute paths for `node` and `codex`, copy the zero-dependency MCP server into `~/.gemini/config/plugins/gemini-gpt-duo/server/` (`%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\server\` on Windows), and install `duo-watch` & `duo-analyze`. You can safely move or delete the cloned repo afterward.
+> **Self-contained install**: Both installers run unit tests, resolve `node` and verify a standalone `codex` CLI (defaulting `CODEX_BIN` to `"auto"` so startup dynamically resolves standalone CLI without relying on `ChatGPT.app`), copy the zero-dependency MCP server into `~/.gemini/config/plugins/gemini-gpt-duo/server/` (`%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\server\` on Windows), and install `duo-watch` & `duo-analyze`. You can safely move or delete the cloned repo afterward.
 
 Open a **new Antigravity conversation** (or verify `Gemini × GPT Duo` in Antigravity Customizations) and the collaboration mode is live across all workspaces.
 
@@ -240,7 +244,7 @@ gemini-gpt-duo/
 │   │   ├── watch-cli.mjs         # duo-watch live terminal viewer + native TUI takeover
 │   │   └── analyze-cli.mjs       # duo-analyze CLI entry
 │   └── test/
-│       ├── runner.test.mjs       # 8 offline unit tests
+│       ├── runner.test.mjs       # 12 offline unit tests
 │       └── e2e-live.mjs          # Optional live Codex CLI E2E test
 └── plugin/
     ├── plugin.json               # Antigravity plugin manifest

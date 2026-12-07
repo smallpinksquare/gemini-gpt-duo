@@ -25,9 +25,9 @@
 | 维度 | 只用 Gemini | 只用 GPT / Codex | **Gemini × GPT Duo（本插件）** |
 | :--- | :--- | :--- | :--- |
 | **日常交互与简单改动** | 快、干脆、懂人话 | 慢，启动重，容易杀鸡用牛刀 | **L0 直出**：Gemini 直接干脆完成，不惊动 Codex |
-| **数学推导 / 理论分析** | 偶尔深度或严谨度不够 | 推导极深极严谨，但常“不说人话” | **L1 深思保真**：GPT 满血推导（零干预）→ Gemini 无损转译成人话 + 附原文链接 |
-| **架构与工程设计** | 克制清爽 | 深入但常**过度设计**（套多余抽象层） | **L2 回调监督**：先放手让 GPT 设计，**看到过复杂再手术刀回调精简**（事前绝不瞎指挥） |
-| **重度编码与科研复现** | 超长链路易漏边界 | 严谨扎实，但长跑时易卡环境或盲探 | **L3 委托验收**：Gemini 剥离轻活+排雷 → Codex 写码自测 → 本地零 Token 实时盯盘 → Diff 验收 |
+| **数学推导 / 理论分析** | 偶尔深度或严谨度不够 | 推导极深极严谨，但常“不说人话” | **L1 深度推演 + 结构化转译**：GPT 满血推导（零干预）→ 隔离代理编为无损 v2.1 JSON → Gemini 用正常人话完整说出 + 附原文链接 |
+| **架构与工程设计** | 克制清爽 | 深入但常**过度设计**（套多余抽象层） | **L2 事后回调监督**：先放手让 GPT 设计，**看到过复杂再按 3 点要求局部回调精简**（事前绝不瞎指挥） |
+| **重度编码与科研复现** | 超长链路易漏边界 | 严谨扎实，但长跑时易卡环境或盲探 | **L3 委托验收**：Gemini 剥离轻活并说明环境限制 → Codex 写码自测 → 本地零 Token 实时盯盘 → 结合 Diff 验收 |
 
 这不是一个每次要手动想起的临时 Skill，而是一个 **Antigravity 全局常驻 Plugin**：装好后在所有工作区全天候生效，也可以在 Antigravity Customizations 页面一键总开关。
 
@@ -43,20 +43,24 @@
   </picture>
 </p>
 
-### 四大核心特性
+### 五大核心特性
 
-1. **按领域分闸的「事后回调式指导」（Post-hoc Callback）**
-   - **事前零瞎指挥**：首轮只传事实、目标、环境排雷与用户硬约束，绝不凭臆测提前指手画脚。
-   - **L1 数学/理论推导**：默认关闭内容级回调，绝不因语言拗口打回 GPT；由 Gemini 负责无损转译（严禁删减前提、边界条件、反例或关键证明步）。
-   - **L2/L3 工程设计与编码**：收到方案与自动抓取的 `git diff` 后，按 5 条客观红线（过度设计、漏需求/越界、违反约束、结构硬伤、验证未闭环）审视，只有真命中才发三段式手术刀回调（保留部分 + 精确病灶 + 收敛目标），上限 2 轮熔断。
-2. **零 Token 本地事件驱动监控 + 毫秒级异常早停（Early-Wake）**
+1. **按领域分闸的事后回调指导（Post-hoc Callback）**
+   - **事前零瞎指挥**：首轮只传递事实、目标、环境限制与用户硬约束，绝不凭臆测提前指手画脚。
+   - **L1 数学/理论推导**：默认关闭内容级回调，绝不因语言拗口打回 GPT；由结构化消化与 Gemini 负责完整保留前提、边界条件、反例与关键证明步。
+   - **L2/L3 工程设计与编码**：收到方案与自动抓取的 `git diff` 后，按 5 条客观红线（过度设计、漏需求/越界、违反约束、结构缺陷、验证未闭环）审视，只有确实命中才发精准回调（保留部分 + 具体问题与证据 + 明确收敛标准），上限 2 轮。
+2. **双模式结构化上下文隔离（防止 GPT 语料影响主对话表达）**
+   - **800 字符短输出分流**：不超过 `800` 字符的短输出直接内联返回；超过阈值时，MCP 不向主对话返回 `raw_output` 正文与 GPT 标题列表，只提供路径、纯数字 `output_stats` 与 `git_audit`。
+   - **模式 A（`digest_only`，默认）**：主对话负责调用与等待 `duo_think`/`duo_code`，长输出交给只读子代理 `duo-digest` 读取原文与 Diff，核实源码疑点或发起最多 2 轮 `purpose="clarification"` 内部追问（不计入 `callback_count`），编为无损、零跨栏位重复、禁止编造 `verbatim` 字段的 v2.1 JSON，并通过本地 `duo_manage(action="validate_digest")` 校验后仅返回纯 JSON。
+   - **模式 B（`full_proxy`）**：由隔离只读代理 `duo-bridge` 接管从发起任务、`duo_wait` 巡检、查证追问到必要回调的全部流程，主对话全程不接触任何等待日志与中间状态，只接收最终校验通过的 v2.1 JSON。可通过 `DUO_ISOLATION_MODE` 或口令「用模式 A / 用模式 B」随时切换。
+3. **零 Token 本地事件驱动监控 + 毫秒级异常早停（Early-Wake）**
    - 本地 Node 进程实时逐行解析 `codex exec --json` 事件流（0 额外推理消耗）。
-   - 健康运行时默认每 `120s` 同步一次精简增量状态（长科研实验总上限 `4 小时`，单条运行中命令静默容忍 `30 分钟`，绝不误杀长实验）；一旦检测到**任务完成、同一命令连败 3 次（`loop_warning`）、致命报错或真假死**，毫秒级提前唤醒 Gemini，必要时通过 `duo_intervene` 优雅中止并带要求续跑。
-3. **纯终端 Codex CLI 实时看板：`duo-watch`（无需网页）**
+   - 健康运行时默认每 `120s` 同步一次精简增量状态（长科研实验总上限 `4 小时`，单条运行中命令静默容忍 `30 分钟`，绝不误杀长实验）；一旦检测到**任务完成、同一命令连败 3 次（`loop_warning`）、致命报错或真停滞**，毫秒级提前唤醒，必要时通过 `duo_intervene` 中止并带要求续跑。
+4. **纯终端 Codex CLI 实时看板：`duo-watch`（无需网页）**
    - 随时在 Antigravity 底部终端或 iTerm2 开一个常驻标签页跑 `duo-watch`，自动跨任务跟随，实时滚屏看到 Codex 的思考摘要、每条 Shell 命令与退出码、文件修改和 Token 统计。
    - 任务完成后按 **`r` 键**即可无缝切入 **100% 原生 `codex resume <thread_id>` TUI** 接管会话。
-4. **全量运行留档与弊病体检：`duo-analyze`**
-   - 每轮自动落盘完整原文（`raw-rN.md`）、Git Diff（`diff-rN.patch`）、事件流和精确官方 GPT Token / 缓存命中率 / 回调归因标签 / 无用功绕路统计（`metrics.jsonl`）。
+5. **全量运行留档与弊病体检：`duo-analyze`**
+   - 每轮自动保存完整原文（`raw-rN.md`）、Git Diff（`diff-rN.patch`）、事件流和精确官方 GPT Token / 缓存命中率 / 回调归因标签 / 无用功绕路统计（`metrics.jsonl`）。
    - 对话里直接说“分析运行数据，找弊病给改进方案”，即可基于真实数据持续迭代协作协议。
 
 ---
@@ -146,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 .\install.ps1 -Dev                                    # 开发者模式（直连仓库源码）
 ```
 
-> **自包含安装**：安装脚本会自动跑完单元测试、探测 `node` 与 `codex` 绝对路径，并将插件与零依赖服务端完整复制到 `~/.gemini/config/plugins/gemini-gpt-duo/`（Windows 下为 `%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\`），同时注册全局命令 `duo-watch` 与 `duo-analyze`。安装完成后**移动或删掉克隆目录均不影响使用**。
+> **自包含安装**：安装脚本会自动跑完单元测试、探测 `node` 绝对路径并确认存在可用的独立版 `codex` CLI（默认在配置中写入 `CODEX_BIN=auto`，每次启动动态查找独立版 CLI，不默认依赖 `ChatGPT.app`），将插件与零依赖服务端完整复制到 `~/.gemini/config/plugins/gemini-gpt-duo/`（Windows 下为 `%USERPROFILE%\.gemini\config\plugins\gemini-gpt-duo\`），同时注册全局命令 `duo-watch` 与 `duo-analyze`。安装完成后**移动或删掉克隆目录均不影响使用**。
 
 安装完成后，**新开一个 Antigravity 对话**（或在 Antigravity 的 Customizations 页面确认 `Gemini × GPT Duo` 为开启状态）即可自动生效。
 
@@ -241,7 +245,7 @@ gemini-gpt-duo/
 │   │   ├── watch-cli.mjs         # duo-watch 纯终端实时看板 + 一键原生 TUI 接管
 │   │   └── analyze-cli.mjs       # duo-analyze 命令行诊断入口
 │   └── test/
-│       ├── runner.test.mjs       # 8 项自动化单元测试（无需网络）
+│       ├── runner.test.mjs       # 12 项自动化单元测试（无需网络）
 │       └── e2e-live.mjs          # 真机 Codex CLI 端到端联调脚本
 └── plugin/
     ├── plugin.json               # Antigravity 插件清单
